@@ -1,17 +1,33 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // 기가콩 교량설계사무소: 방 단위로 읽고 쓰기
+    // 학생: 익명 로그인 / 선생님: 교사 계정(teacher@zzzzang78.github.io) 로그인
+    function signedIn() { return request.auth != null; }
+    function isTeacher() { return signedIn() && request.auth.token.email == 'teacher@zzzzang78.github.io'; }
+
     match /bridge_rooms/{room} {
-      allow read: if true;
-      allow create: if request.resource.data.keys().hasAll(['name', 'classes', 'teacherHash']);
-      allow update: if request.resource.data.teacherHash is string;
+      // 방 정보·설정은 선생님만 만들고 바꿔요
+      allow read: if signedIn();
+      allow write: if isTeacher();
+
       match /students/{sid} {
-        allow read, delete: if true;
-        allow write: if request.resource.size() < 900000;
+        allow read: if signedIn();
+        allow create: if signedIn();
+        // PIN(해시)은 선생님만 바꿀 수 있어요 (초기화 뒤 처음 정하는 것만 학생이 가능)
+        allow update: if isTeacher() || (signedIn() &&
+          (resource.data.get('pinHash', '') == '' ||
+           request.resource.data.get('pinHash', '') == resource.data.get('pinHash', '')));
+        allow delete: if isTeacher();
       }
+
       match /board/{doc} {
-        allow read, write: if true;
+        allow read: if signedIn();
+        // 선생님 작품·숨기기는 선생님만
+        allow create, update: if isTeacher() || (signedIn() &&
+          !doc.matches('w_teacher.*') &&
+          request.resource.data.get('teacher', false) == false &&
+          request.resource.data.get('hidden', false) == (resource == null ? false : resource.data.get('hidden', false)));
+        allow delete: if isTeacher() || (signedIn() && doc.matches('w_.*') && !doc.matches('w_teacher.*'));
       }
     }
   }
