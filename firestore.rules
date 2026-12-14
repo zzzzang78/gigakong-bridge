@@ -1,0 +1,18 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 기가콩 교량설계사무소: 방 단위로 읽고 쓰기
+    match /bridge_rooms/{room} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasAll(['name', 'classes', 'teacherHash']);
+      allow update: if request.resource.data.teacherHash is string;
+      match /students/{sid} {
+        allow read, delete: if true;
+        allow write: if request.resource.size() < 900000;
+      }
+      match /board/{doc} {
+        allow read, write: if true;
+      }
+    }
+  }
+}
