@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>건설기술(기가콩 교량설계사무소)</title>
+<meta name="claude:search" content="중학교 기술·가정 건설기술 단원용 교량 설계 직업체험 게임입니다. 격자 위에 도로·나무·강철·케이블 부재를 이어 다리를 만들고 자동차와 트럭을 건너보내 시험합니다. 부재가 받는 압축과 인장을 빨강·파랑으로 보여 주는 폴리 브릿지 같은 물리 퍼즐이며, 8단계로 트러스교·거더교·아치교·사장교를 익힙니다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#fdf6e3;font-family:Pretendard,'Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:#3a2e22;user-select:none;-webkit-user-select:none}
+button{font-family:inherit;cursor:pointer;border:none}
+#app{display:grid;grid-template-rows:56px 1fr 88px;height:100%}
+#top{display:flex;align-items:center;gap:10px;padding:0 14px;background:#ffd84d;border-bottom:3px solid #e0b400;white-space:nowrap}
+#top .logo{font-weight:900;font-size:20px;letter-spacing:-.5px}
+#top .lv{font-weight:800;font-size:16px;background:#fff7cf;border-radius:20px;padding:5px 12px;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:340px}
+#top .team{margin-left:auto;font-weight:700;font-size:15px;background:#fff;border-radius:20px;padding:5px 12px}
+#top .tbtn{background:#5b3a1e;color:#fff;font-weight:700;font-size:13.5px;border-radius:10px;padding:7px 10px;flex:none}
+#top .tbtn.light{background:#fff;color:#5b3a1e;border:2px solid #5b3a1e}
+.badge-t{background:#e5484d;color:#fff;font-size:12px;font-weight:800;border-radius:8px;padding:3px 8px}
+#main{position:relative;overflow:hidden;background:#bfe6ff}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#side{position:absolute;top:10px;right:10px;width:250px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.card{background:rgba(255,255,255,.93);border-radius:14px;padding:10px 12px;box-shadow:0 2px 8px rgba(0,0,0,.12);pointer-events:auto}
+.card h4{font-size:13px;font-weight:800;color:#7a5a32;margin-bottom:6px}
+.money{font-size:20px;font-weight:900}
+.money.over{color:#d62f2f}
+.bar{position:relative;height:14px;background:#eee;border-radius:7px;margin:6px 0 4px;overflow:visible}
+.bar .fill{height:100%;border-radius:7px;background:#5fbf5f;transition:width .15s}
+.bar .fill.over{background:#e5484d}
+.bar .mk{position:absolute;top:-4px;width:2px;height:22px;background:#7a5a32}
+.bar .mk span{position:absolute;top:22px;left:-16px;font-size:10px;white-space:nowrap}
+#mk2 span{top:-14px;left:-10px}
+.legend div{display:flex;align-items:center;gap:8px;font-size:13.5px;margin:3px 0;font-weight:600}
+.sw{width:34px;height:8px;border-radius:4px;flex:none}
+.grad{width:100%;height:10px;border-radius:5px;background:linear-gradient(90deg,#c0392b,#f2b8b0 45%,#d9d9d9 50%,#b5cdf5 55%,#1f5fd1);margin:4px 0 2px}
+.small{font-size:11.5px;color:#7a6a58}
+#kong{position:absolute;left:10px;bottom:10px;display:flex;align-items:flex-end;gap:6px;max-width:min(560px,60%);pointer-events:none}
+#kong img{width:104px;height:104px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,.25));flex:none}
+#kong .emo{width:96px;height:96px;font-size:70px;display:none;align-items:center;justify-content:center;flex:none}
+#bubble{background:#fff;border:3px solid #5b3a1e;border-radius:18px;padding:10px 14px;font-size:15.5px;line-height:1.5;font-weight:600;position:relative;margin-bottom:42px;pointer-events:auto}
+#bubble:before{content:'';position:absolute;left:-14px;bottom:14px;border:8px solid transparent;border-right:10px solid #5b3a1e}
+#bubble b{color:#c0392b}
+#bubble .row{display:flex;gap:6px;margin-top:6px}
+#bubble .row button{font-size:12.5px;font-weight:800;background:#fff3c4;border:2px solid #e0b400;border-radius:10px;padding:3px 10px}
+#tip{position:absolute;pointer-events:none;background:rgba(40,30,20,.88);color:#fff;font-size:13px;border-radius:8px;padding:5px 9px;display:none;white-space:nowrap;z-index:5}
+#bottom{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#fff8e1;border-top:3px solid #e8d7a8;overflow-x:auto}
+.mat{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:104px;height:68px;border-radius:14px;background:#fff;border:3px solid #e2d3ae;font-weight:800;font-size:15px;line-height:1.15}
+.mat .ln{width:54px;border-radius:4px;margin:4px 0}
+.mat small{font-size:11px;color:#7a6a58;font-weight:600}
+.mat.on{border-color:#e0951b;background:#fff1c9;box-shadow:0 0 0 3px #ffd84d inset}
+.tool{min-width:70px;height:68px;border-radius:14px;background:#fff;border:3px solid #e2d3ae;font-weight:800;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.tool .ic{font-size:22px}
+.tool.on{border-color:#d62f2f;background:#ffe5e5}
+.tool:disabled{opacity:.4;cursor:default}
+.sep{width:2px;align-self:stretch;background:#e8d7a8;margin:0 2px}
+#testBtn{margin-left:auto;min-width:150px;height:68px;border-radius:16px;background:#2f9e44;color:#fff;font-size:21px;font-weight:900;box-shadow:0 4px 0 #1f6e2f}
+#testBtn:active{transform:translateY(3px);box-shadow:0 1px 0 #1f6e2f}
+#testBtn.back{background:#e8590c;box-shadow:0 4px 0 #a33f06}
+#speedBtn{display:none}
+.overlay{position:fixed;inset:0;background:rgba(60,40,20,.45);display:none;align-items:center;justify-content:center;z-index:50}
+.overlay.show{display:flex}
+.modal{background:#fffdf5;border-radius:22px;border:4px solid #5b3a1e;padding:22px 26px;max-width:min(760px,94vw);max-height:92vh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.modal h2{font-size:26px;font-weight:900;margin-bottom:8px}
+.modal p{font-size:16px;line-height:1.6}
+.btn{background:#5b3a1e;color:#fff;font-weight:800;font-size:17px;border-radius:14px;padding:12px 20px}
+.btn.y{background:#ffd84d;color:#3a2e22;box-shadow:0 3px 0 #c9a200}
+.btn.g{background:#2f9e44}
+.btn.o{background:#fff;color:#5b3a1e;border:3px solid #5b3a1e}
+.btns{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+.stars{font-size:46px;letter-spacing:4px;text-align:center;margin:4px 0}
+.stars .off{filter:grayscale(1);opacity:.3}
+/* 시작 화면 */
+#start{position:fixed;inset:0;background:linear-gradient(#bfe6ff,#fdf6e3 70%);display:flex;align-items:center;justify-content:center;z-index:30}
+#start .box{background:#fffdf5;border:4px solid #5b3a1e;border-radius:26px;padding:26px 34px;display:flex;gap:26px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.2);max-width:94vw}
+#start h1{font-size:34px;font-weight:900;line-height:1.2}
+#start h1 small{display:block;font-size:17px;color:#a0742f;font-weight:800;margin-bottom:4px}
+#start .hero{width:190px;height:190px;object-fit:contain}
+.field{margin-top:14px}
+.field label{display:block;font-weight:800;font-size:14px;margin-bottom:5px;color:#7a5a32}
+.seg{display:inline-flex;border:3px solid #5b3a1e;border-radius:12px;overflow:hidden}
+.seg button{background:#fff;font-weight:800;font-size:15px;padding:8px 16px}
+.seg button.on{background:#ffd84d}
+select,input[type=text],input[type=password],textarea{font-family:inherit;font-size:17px;font-weight:700;border:3px solid #d8c69c;border-radius:12px;padding:8px 10px;background:#fff}
+textarea{width:100%;font-size:12px;font-weight:500;height:70px}
+/* 단계 지도 */
+#levels{position:fixed;inset:0;background:linear-gradient(#bfe6ff,#fdf6e3);z-index:25;display:none;flex-direction:column;align-items:center;padding:24px;overflow:auto}
+#levels.show{display:flex}
+#levels h2{font-size:28px;font-weight:900}
+.lvgrid{display:grid;grid-template-columns:repeat(5,minmax(160px,215px));gap:14px;margin-top:16px}
+.lvc{background:#fff;border:4px solid #e2d3ae;border-radius:20px;padding:12px;text-align:left;min-height:138px;display:flex;flex-direction:column;gap:4px;transition:transform .1s}
+.lvc:hover{transform:translateY(-3px)}
+.lvc .no{font-size:13px;font-weight:900;color:#fff;background:#e0951b;border-radius:10px;padding:2px 10px;align-self:flex-start}
+.lvc .tt{font-size:18px;font-weight:900;margin-top:4px}
+.lvc .sb{font-size:13px;color:#7a6a58;font-weight:600}
+.lvc .st{font-size:24px;margin-top:auto}
+.lvc .st .off{filter:grayscale(1);opacity:.25}
+.lvc.lock{background:#eee;color:#999;cursor:not-allowed}
+.lvc.lock .no{background:#aaa}
+.lvc.clear{border-color:#2f9e44}
+.lvc.cur{box-shadow:0 0 0 4px #ffd84d}
+/* 기록 카드 */
+.rec{border-collapse:collapse;width:100%;margin-top:10px;font-size:16px}
+.rec th,.rec td{border:2px solid #d8c69c;padding:7px 10px;text-align:center}
+.rec th{background:#fff1c9}
+.rec td.l{text-align:left}
+.qopt{display:block;width:100%;text-align:left;background:#fff;border:3px solid #d8c69c;border-radius:14px;padding:12px 16px;font-size:17px;font-weight:700;margin-top:8px}
+.qopt.ok{background:#d3f9d8;border-color:#2f9e44}
+.qopt.no{background:#ffe3e3;border-color:#e5484d}
+#banner{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#fffdf5;border:4px solid #5b3a1e;border-radius:18px;padding:12px 18px;font-size:17px;font-weight:700;z-index:15;display:none;max-width:min(720px,70%);text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.2)}
+#banner b{color:#c0392b}
+#banner.bottom{top:auto;bottom:10px}
+#banner .btns{margin-top:10px}
+#banner .btn{font-size:15px;padding:9px 16px}
+.concept{background:#fff3c4;border:3px dashed #e0b400;border-radius:14px;padding:10px 14px;font-weight:800;font-size:17px;margin-top:8px}
+
+#top .save{font-size:12.5px;font-weight:700;border-radius:14px;padding:5px 10px;background:#fff;white-space:nowrap}
+#top .team{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+#top{gap:7px}
+#top .logo{font-size:18px;flex:none}
+#top .tbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:3px 8px;min-width:50px;height:46px;line-height:1.05}
+#top .tbtn .ic2{font-size:17px}#top .tbtn .tx{font-size:11px;font-weight:800;white-space:nowrap}
+@media (max-width:1420px){#top .logo .tx{display:none}#top .team{max-width:220px}}
+@media (max-width:1300px){.mat{min-width:80px;padding:0 3px;font-size:14px}.mat .ln{width:44px}.mat small{font-size:9.5px;white-space:normal;max-width:78px;text-align:center}.tool{min-width:56px;font-size:12px}#testBtn{min-width:0!important;padding:0 16px!important;font-size:19px!important}}
+@media (max-width:1200px){#top .save{display:none}#top #coinPill{display:inline}#top .team{max-width:150px}#top .lv{max-width:230px;font-size:14.5px}}
+#start .box{align-items:flex-start;padding:22px 30px}
+#start h1{font-size:30px}
+.recent{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-width:640px}
+.rlabel{width:100%;font-size:12.5px;font-weight:800;color:#7a5a32}
+.rcard{background:#fff;border:2px solid #d8c69c;border-radius:12px;padding:5px 10px;text-align:left;display:flex;flex-direction:column;font-size:14px}
+.rcard span{font-size:11px;color:#7a6a58}
+.rcard.on{border-color:#e0951b;background:#fff1c9}
+.fgrid{display:grid;grid-template-columns:auto auto;gap:0 22px;margin-top:2px}
+.fgrid .field{margin-top:10px}
+.lmsg{min-height:22px;margin-top:6px;color:#d62f2f;font-weight:800;font-size:14.5px}
+.toast{position:fixed;right:18px;top:70px;transform:translate(0,-20px);opacity:0;background:#3a2e22;color:#fff;font-weight:700;font-size:16px;padding:11px 20px;border-radius:14px;z-index:80;transition:.3s;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.toast b{color:#ffd84d}
+.toast.show{opacity:1;transform:translate(0,0)}
+.maphead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center}
+.maphead .who{font-weight:800;background:#fff;border-radius:16px;padding:5px 12px}
+.maphead .pill{font-weight:800;background:#fff3c4;border-radius:16px;padding:5px 12px}
+#levels .lvgrid{margin-top:12px;gap:12px}
+#levels .lvc{min-height:118px;padding:11px 13px}
+#levels .lvc .tt{font-size:17px}
+#levels .lvc .st{font-size:21px}
+.lvc.bonus{border-color:#c18cf0;background:#fbf5ff}
+.lvc.bonus .no{background:#9b59d0}
+.lvc.lab{border-color:#5fb4e8;background:#f2faff}
+.lvc.lab .no{background:#2b8ac9}
+.lvc.info{background:transparent;border:3px dashed #e2d3ae;cursor:default}
+.lvc.info:hover{transform:none}
+.mat.ban{opacity:.4;background:repeating-linear-gradient(45deg,#fff,#fff 8px,#f3e3e3 8px,#f3e3e3 16px)}
+.seg.small-seg button{padding:5px 10px;font-size:13.5px}
+.chk label{display:block;font-size:15.5px;font-weight:700;margin:4px 0;color:#3a2e22}
+.chk input{width:18px;height:18px;vertical-align:-3px;margin-right:6px}
+.rec tr.me td{background:#fff3c4;font-weight:800}
+.rec td.sr{font-size:18px;white-space:nowrap}
+.rankline{min-height:24px;font-weight:800;color:#2b6cb0}
+.bdrow{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:18px}
+.bchip{font-size:13.5px;font-weight:700;background:#fff3c4;border:2px solid #e0b400;border-radius:12px;padding:3px 9px}
+.bgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:10px}
+.bcard{background:#f3f0e8;border-radius:14px;padding:10px;text-align:center;display:flex;flex-direction:column;gap:3px;filter:grayscale(1);opacity:.6}
+.bcard.got{background:#fff8dc;border:2px solid #e0b400;filter:none;opacity:1}
+.bcard .bic{font-size:30px}
+.bcard b{font-size:14px}.bcard span{font-size:11.5px;color:#7a6a58}
+#budgetCard.sandbox .bar,#budgetCard.sandbox #mk2,#budgetCard.sandbox #mk3{display:none}
+
+.tut-hl{position:relative;z-index:5;animation:tutp 1s infinite;box-shadow:0 0 0 5px #ffb000,0 0 18px 6px rgba(255,176,0,.7)!important}
+@keyframes tutp{50%{box-shadow:0 0 0 9px #ffcf4d,0 0 26px 10px rgba(255,176,0,.5)}}
+.tstep{display:inline-block;font-size:12px;font-weight:900;background:#ffd84d;border-radius:8px;padding:1px 8px;color:#5b3a1e}
+.lvc.tutc{border-color:#ffb000;background:#fffaf0}.lvc.tutc .no{background:#e0951b}
+.brief{max-width:640px}
+.bhead{display:flex;justify-content:space-between;align-items:center;background:#5b3a1e;color:#fff;font-weight:900;font-size:19px;border-radius:12px;padding:9px 14px}
+.bno{font-size:13px;font-weight:700;opacity:.85}
+.bbody{display:flex;gap:16px;align-items:center;margin-top:12px}
+.bclient{height:150px;width:auto;flex:none}
+.bclient.emoji{font-size:90px;width:120px;text-align:center}
+.brow{font-size:16px;margin:2px 0}.brow b{display:inline-block;width:58px;color:#7a5a32}
+.req{background:#fff8dc;border-left:5px solid #e0b400;border-radius:8px;padding:9px 12px;margin-top:8px;font-size:16.5px;line-height:1.55;font-weight:600}
+.bt{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px}
+.bt th{background:#fff1c9;width:96px;border:2px solid #e2d3ae;padding:7px}.bt td{border:2px solid #e2d3ae;padding:7px;text-align:left}
+.mhero{width:120px;height:auto}
+.mhero.emoji{font-size:80px}
+
+.cnt{font-size:13px;font-weight:700;margin-top:2px}.cnt b{font-size:15px}
+.ckl h4{margin-bottom:4px}
+.ck{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;margin:3px 0;color:#7a6a58}
+.ck span{width:20px;height:20px;border-radius:10px;background:#eee;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:900;flex:none}
+.ck.ok{color:#2f7a3a}.ck.ok span{background:#2f9e44;color:#fff}
+.cgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:8px}
+.ccard{background:#fff;border:3px solid #e2d3ae;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:4px}
+.ccard svg{width:100%;height:64px;background:#eef8ff;border-radius:10px}
+.ccard>b{font-size:17px}.ccard span{font-size:13px;line-height:1.45}.ccard span b{font-size:inherit}
+.tlink{position:absolute;right:18px;bottom:14px;font-size:14px;font-weight:800;color:#5b3a1e;background:#fff;border:2px solid #d8c69c;border-radius:12px;padding:7px 12px;text-decoration:none}
+.tlink:hover{background:#fff3c4}
+.garage{display:grid;grid-template-columns:300px 1fr;gap:16px;margin-top:8px}
+#gPrev{width:300px;height:170px;border-radius:14px;border:3px solid #e2d3ae}
+.ggrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.gitem{background:#fff;border:2px solid #e2d3ae;border-radius:12px;padding:6px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px}
+.gitem b{font-size:14px}.gitem span{font-size:11.5px;color:#7a6a58;font-weight:700}
+.gitem.own{background:#f6fff4}.gitem.on{border-color:#2f9e44;background:#d3f9d8}
+.sw2{width:26px;height:14px;border-radius:7px;border:1.5px solid rgba(0,0,0,.25)}
+.pill2{font-size:15px;background:#fff3c4;border-radius:12px;padding:3px 10px;vertical-align:middle}
+.garage h4{font-size:14px;margin-bottom:4px;color:#7a5a32}
+.modal.wide{max-width:min(1180px,96vw);width:1180px}
+.ghead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.gbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{background:#fff;border:2px solid #d8c69c;border-radius:16px;padding:5px 12px;font-weight:800;font-size:13.5px}
+.chips button.on{background:#ffd84d;border-color:#c9a200}
+.wgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.wcard{position:relative;background:#fff;border:3px solid #e2d3ae;border-radius:16px;padding:9px;display:flex;flex-direction:column;gap:4px}
+.wcard.tw{border-color:#9b59d0;background:#fbf5ff}.wcard.hid{opacity:.55}
+.wcard canvas{width:100%;height:110px;border-radius:10px;display:block}
+.wt{font-weight:900;font-size:16px}.wm{font-size:13px;color:#5b4a38;min-height:18px}.wi{font-size:12px;color:#7a6a58;font-weight:700}
+.wr{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.hbtn,.sbtn{background:#fff;border:2px solid #e2d3ae;border-radius:12px;padding:3px 8px;font-size:14px;font-weight:800}
+.hbtn.on{background:#ffe3ec;border-color:#ff7eb6}.sbtn.on{background:#fff3c4;border-color:#e0b400}
+.hbtn:disabled,.sbtn:disabled{opacity:.6;cursor:default}
+.wtag{position:absolute;top:-10px;left:10px;font-size:12px;font-weight:900;border-radius:10px;padding:2px 8px;color:#fff;z-index:1}
+.wtag.t{background:#9b59d0}.wtag.r{background:#e0951b}.wtag.h{left:auto;right:10px;background:#888}
+#flab{position:fixed;inset:0;z-index:28;background:#fdf6e3;display:none;flex-direction:column}
+#flab.show{display:flex}
+.fhead{display:flex;align-items:center;gap:14px;padding:10px 16px;background:#ffd84d;border-bottom:3px solid #e0b400;font-size:19px;flex-wrap:wrap}
+.fsteps{display:flex;gap:6px;flex-wrap:wrap}
+.fstep{font-size:13.5px;font-weight:800;background:#fff7cf;border-radius:14px;padding:4px 10px;color:#9a8a70}
+.fstep.on{background:#fff;color:#3a2e22;box-shadow:0 0 0 3px #5b3a1e inset}.fstep.ok{background:#d3f9d8;color:#2f7a3a}
+.fbody{flex:1;display:grid;grid-template-columns:1fr 380px;gap:14px;padding:14px;min-height:0}
+.fleft{display:flex;flex-direction:column;gap:10px;min-height:0}
+#flCv{flex:1;width:100%;min-height:0;border-radius:18px;border:3px solid #e2d3ae;background:#fff}
+.fctrl{background:#fff;border:3px solid #e2d3ae;border-radius:16px;padding:10px 16px}
+.fctrl input[type=range]{width:100%;height:28px;accent-color:#e0951b}
+.flab-l{display:block;font-weight:800;font-size:14px;color:#7a5a32}
+.fmis{font-size:14px;font-weight:800;margin-top:4px;color:#2f7a3a}
+.fside{background:#fffdf5;border:3px solid #5b3a1e;border-radius:18px;padding:14px;overflow:auto;display:flex;flex-direction:column;gap:8px;font-size:15px;line-height:1.5}
+.fside h3{font-size:20px}.fkong{width:84px;height:auto;align-self:flex-start}.fkong.emoji{font-size:60px}
+.fside .btn{margin-top:auto}.fside .btn:disabled{opacity:.55;cursor:default}
+.fcard{background:#fff;border:2px solid #e2d3ae;border-left:6px solid #e0b400;border-radius:10px;padding:8px 10px;font-size:14.5px}
+.fcard.red{border-left-color:#d62f2f}.fcard.blue{border-left-color:#1f5fd1}
+.fq{font-size:28px;font-weight:900;color:#e0951b}.fqt{font-size:18px;font-weight:800;margin-bottom:4px}
+.fqo{margin-top:6px}
+@media (max-height:700px){#app{grid-template-rows:50px 1fr 80px}.mat,.tool,#testBtn{height:60px}#kong img{width:84px;height:84px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <span class="logo">🌉<span class="tx"> 기가콩 교량설계사무소</span></span>
+    <span class="lv" id="lvName">1단계</span>
+    <span id="tBadge" class="badge-t" style="display:none">선생님 모드</span>
+    <span class="team" id="teamName">-</span>
+    <span class="save" id="saveSt">💻</span>
+    <span class="save" id="coinPill" style="background:#fff3c4">🪙 0</span>
+    <button class="tbtn light" id="conceptBtn" title="개념 정리"><span class="ic2">📒</span><span class="tx">개념</span></button>
+    <button class="tbtn light" id="galleryBtn" title="작품 전시관"><span class="ic2">🖼️</span><span class="tx">전시관</span></button>
+    <button class="tbtn light" id="garageBtn" title="차 꾸미기"><span class="ic2">🚗</span><span class="tx">차 꾸미기</span></button>
+    <button class="tbtn light" id="briefBtn" title="의뢰 내용" style="display:none"><span class="ic2">📄</span><span class="tx">의뢰</span></button>
+    <button class="tbtn light" id="labBtn" title="실험 조건 바꾸기" style="display:none"><span class="ic2">⚙️</span><span class="tx">조건</span></button>
+    <button class="tbtn light" id="rankBtn" title="순위" style="display:none"><span class="ic2">🏆</span><span class="tx">순위</span></button>
+    <button class="tbtn light" id="mapBtn" title="단계 선택"><span class="ic2">🗺️</span><span class="tx">단계</span></button>
+    <button class="tbtn" id="recBtn" title="내 기록"><span class="ic2">📊</span><span class="tx">내 기록</span></button>
+  </div>
+  <div id="main">
+    <canvas id="cv"></canvas>
+    <div id="side">
+      <div class="card" id="budgetCard">
+        <h4>💰 예산</h4>
+        <div style="height:4px"></div><div class="money" id="money">0원</div>
+        <div class="small" id="budgetTxt">/ 0원</div>
+        <div class="bar"><div class="fill" id="fill"></div><div class="mk" id="mk3"><span>⭐⭐⭐</span></div><div class="mk" id="mk2"><span>⭐⭐</span></div></div>
+        <div style="height:14px"></div>
+        <div class="cnt" id="countTxt"></div>
+      </div>
+      <div class="card ckl" id="checklist"></div>
+      <div class="card legend">
+        <h4>💪 힘의 색깔</h4>
+        <div><span class="sw" style="background:#d62f2f"></span><b>압축</b> = 누르는 힘</div>
+        <div><span class="sw" style="background:#1f5fd1"></span><b>인장</b> = 당기는 힘</div>
+        <div><span class="sw" style="background:#e5484d;width:12px;height:12px;border-radius:6px"></span><b>지점</b> = 땅에 붙잡는 점 · ⚪ <b>절점</b></div>
+        <div class="grad"></div>
+        <p class="small" style="display:flex;justify-content:space-between"><span>센 압축</span><span>힘 없음</span><span>센 인장</span></p>
+        <p class="small" style="margin-top:4px">색이 <b>진할수록</b> 큰 힘! 한계를 넘으면 끊어져요.</p>
+      </div>
+    </div>
+    <div id="kong"><img id="kongImg" alt="기가콩"><div class="emo" id="kongEmo">🐵</div><div id="bubble"><div id="bubbleTxt"></div><div class="row" id="bubbleRow"></div></div></div>
+    <div id="tip"></div>
+    <div id="banner"></div>
+  </div>
+  <div id="bottom">
+    <button class="mat" data-m="road"><span>도로</span><span class="ln" style="height:9px;background:#4a4a52"></span><small>2,000만원/m · 25m</small></button>
+    <button class="mat" data-m="wood"><span>나무</span><span class="ln" style="height:6px;background:#c08a4d"></span><small>1,000만원/m · 30m</small></button>
+    <button class="mat" data-m="steel"><span>강철</span><span class="ln" style="height:6px;background:#7f93a8"></span><small>3,000만원/m · 40m</small></button>
+    <button class="mat" data-m="cable"><span>케이블</span><span class="ln" style="height:3px;background:#3b3b3b"></span><small>1,500만원/m · 100m</small></button>
+    <button class="mat" data-m="concrete" title="누르는 힘엔 아주 강하고 당기는 힘엔 약해요"><span>콘크리트</span><span class="ln" style="height:8px;background:#a39d92"></span><small>800만원/m · 30m</small></button>
+    <div class="sep"></div>
+    <button class="tool" id="roadBtn"><span class="ic">🛣️</span>도로 깔기</button>
+    <button class="tool" id="eraseBtn"><span class="ic">🧽</span>지우개</button>
+    <button class="tool" id="undoBtn"><span class="ic">↩️</span>되돌리기</button>
+    <button class="tool" id="redoBtn"><span class="ic">↪️</span>다시하기</button>
+    <button class="tool" id="clearBtn"><span class="ic">🗑️</span>모두 지우기</button>
+    <button class="tool" id="ansBtn" style="display:none"><span class="ic">📐</span>예시 정답</button>
+    <button class="tool" id="speedBtn"><span class="ic">⏩</span>2배속</button>
+    <button id="testBtn">▶ 시험하기</button>
+  </div>
+</div>
+
+<div id="levels"></div>
+<div id="flab"></div>
+<div class="overlay" id="ov"><div class="modal" id="modal"></div></div>
+
+<div id="start">
+  <div class="box">
+    <img class="hero" id="heroImg" alt="기가콩">
+    <div class="sform">
+      <h1><small>건설기술</small>기가콩 교량설계사무소</h1><p class="small" style="font-size:14px;margin-top:2px">신입 교량 설계사가 되어 의뢰받은 다리를 설계하고 시험해요!</p>
+      <div id="recent" class="recent"></div>
+      <div class="fgrid">
+        <div class="field"><label>방 코드 <span id="roomName" class="small"></span></label><input type="text" id="roomCode" maxlength="12" placeholder="선생님이 알려 준 코드" style="width:220px;text-transform:uppercase" autocomplete="off"></div>
+        <div class="field"><label>반</label><select id="selCls"></select></div>
+        <div class="field"><label>누구로 할까요?</label><div class="seg" id="kindSeg"><button data-k="모둠" class="on">모둠</button><button data-k="개인">개인</button></div>
+          <select id="noGroup" style="margin-left:6px"></select><input type="text" id="noStu" inputmode="numeric" maxlength="6" placeholder="학번 (예: 20315)" style="width:170px;margin-left:6px;display:none" autocomplete="off"></div>
+        <div class="field"><label>PIN 4자리 <span class="small">(처음이면 지금 정해요)</span></label><input type="password" id="pin" inputmode="numeric" maxlength="4" placeholder="••••" style="width:120px;letter-spacing:6px" autocomplete="off"></div>
+      </div>
+      <p id="loginMsg" class="lmsg"></p>
+      <div class="btns" style="justify-content:flex-start;margin-top:6px">
+        <button class="btn y" id="goBtn" style="font-size:20px;padding:12px 28px">입장! 🚗</button>
+        <button class="btn o" id="practiceBtn">방 없이 연습</button>
+        <button class="btn o" id="teachBtn">선생님</button>
+      </div>
+      <p class="small" id="dbMode" style="margin-top:6px"></p>
+    </div>
+  </div>
+  <a class="tlink" href="teacher.html">👩‍🏫 선생님용 현황판 →</a>
+</div>
+
+<script src="config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+/*DB*/
+/*ENGINE*/
+/*LEVELS*/
+/*ACCOUNT*/
+/*GARAGE*/
+/*GALLERY*/
+/*FORCELAB*/
+/*OFFICE*/
+/*GAME*/
+/*THEMES*/
+/*DRAW*/
+</script>
+</body>
+</html>
