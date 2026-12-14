@@ -21,21 +21,32 @@ function twoClick(btn, label, fn) {   // 두 번 눌러 확인
 }
 function lvName(lv) { return lv.bonus ? lv.label : String(lv.id); }
 
-// ---------- 로그인 (기가콩 수업 게임 공통 비밀번호) ----------
+// ---------- 로그인 (Firebase 교사 계정 · 비밀번호는 서버만 확인) ----------
 function loginView() {
-  if (gkTeacherSaved()) { home(); return; }
-  $('app').innerHTML = '<header><h1>🌉 기가콩 교량설계사무소 · 교사용</h1><a class="btn o sm" href="index.html" style="text-decoration:none">🎓 학생 화면</a><span class="live">' + (DB.mode === 'fire' ? '☁️ Firebase 연결' : '💻 이 노트북 저장 모드 (config.js에 Firebase 설정을 넣으면 반 전체 기록이 모여요)') + '</span></header>' +
-    '<div class="login" style="grid-template-columns:1fr;max-width:440px"><div class="card"><h2>👩‍🏫 선생님 로그인</h2><p class="small">기가콩 수업 게임 공통 선생님 비밀번호예요.</p>' +
+  var fire = DB.mode === 'fire';
+  $('app').innerHTML = '<header><h1>🌉 기가콩 교량설계사무소 · 교사용</h1><a class="btn o sm" href="index.html" style="text-decoration:none">🎓 학생 화면</a><span class="live">' + (fire ? '☁️ Firebase 연결' : '💻 연습 모드 (이 노트북 저장 · 비밀번호 확인 없이 들어가요)') + '</span></header>' +
+    '<div class="login" style="grid-template-columns:1fr;max-width:440px"><div class="card"><h2>👩‍🏫 선생님 로그인</h2><p class="small">선생님 비밀번호를 넣어 주세요. 한글로 쳐도, 영문 자판 그대로 쳐도 돼요.</p>' +
     '<div class="field"><label>비밀번호</label><input id="lPw" type="password" autocomplete="current-password"></div>' +
     '<label class="small" style="display:flex;gap:6px;align-items:center;margin-top:10px"><input type="checkbox" id="lKeep" style="width:18px;height:18px"> 이 컴퓨터에서 계속 로그인 (선생님 컴퓨터에서만 체크)</label>' +
-    '<p class="msg" id="lMsg"></p><button class="btn y" id="lGo">로그인</button></div></div>';
+    '<p class="msg" id="lMsg"></p><button class="btn y" id="lGo">로그인</button>' +
+    (fire ? '<p class="small" style="margin-top:14px;color:#8a7a66">처음 한 번만: 아직 교사 계정이 없으면 <button class="btn o sm" id="lNew">교사 계정 만들기</button></p>' : '') +
+    '</div></div>';
   function go() {
-    var h = gkHash($('lPw').value);
-    if (!(window.BRIDGE_CONFIG || {}).teacherHash) { $('lMsg').textContent = 'config.js에 teacherHash가 없어요.'; return; }
-    if (!teacherHashOK(h)) { $('lMsg').textContent = '비밀번호가 달라요.'; $('lPw').select(); return; }
-    gkTeacherSave(h, $('lKeep').checked); home();
+    var pw = $('lPw').value; if (!pw) { $('lMsg').textContent = '비밀번호를 넣어 주세요.'; return; }
+    $('lMsg').textContent = '확인하는 중…';
+    DB.teacherSignIn(pw, $('lKeep').checked).then(home, function (e) { $('lMsg').textContent = String(e); $('lPw').select(); });
   }
   $('lGo').onclick = go; $('lPw').onkeydown = function (e) { if (e.key === 'Enter') go(); };
+  if ($('lNew')) $('lNew').onclick = function () {
+    showModal('<h2>👩‍🏫 교사 계정 만들기 (처음 한 번)</h2><p class="small">이 게임의 Firebase에 선생님 계정을 만들어요. 쓸 비밀번호를 두 번 넣어 주세요. 비밀번호는 Firebase 로그인 서버에만 저장되고, 코드나 데이터베이스에는 남지 않아요.</p>' +
+      '<div class="field"><label>비밀번호</label><input id="n1" type="password" autocomplete="new-password"></div><div class="field"><label>한 번 더</label><input id="n2" type="password" autocomplete="new-password"></div>' +
+      '<p class="msg" id="nMsg"></p><div class="row" style="margin-top:10px"><button class="btn y" id="nGo">만들기</button><button class="btn o" onclick="hideModal()">닫기</button></div>');
+    $('nGo').onclick = function () {
+      if ($('n1').value !== $('n2').value) { $('nMsg').textContent = '두 비밀번호가 서로 달라요.'; return; }
+      $('nMsg').textContent = '만드는 중…';
+      DB.createTeacher($('n1').value).then(function () { hideModal(); toast('교사 계정을 만들었어요!'); home(); }, function (e) { $('nMsg').textContent = String(e); });
+    };
+  };
   setTimeout(function () { $('lPw').focus(); }, 50);
 }
 function home() {
@@ -45,7 +56,7 @@ function home() {
   document.querySelectorAll('nav button').forEach(function (b) {
     b.onclick = function () { if (b.dataset.t !== 'rooms' && !T.code) { toast('먼저 방을 골라 주세요.'); return; } T.tab = b.dataset.t; render(); };
   });
-  $('out').onclick = function () { if (T.unwatch) T.unwatch(); gkTeacherLogout(); T.code = ''; loginView(); };
+  $('out').onclick = function () { if (T.unwatch) T.unwatch(); T.code = ''; DB.teacherSignOut().then(loginView); };
   $('pwBtn').onclick = pwChange;
   var last = localStorage.getItem('kongbridge_t_last');
   T.tab = 'rooms';
@@ -83,23 +94,19 @@ function renderRooms() {
     var cls = $('cCls').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
     if (!/^[A-Z0-9]{4,12}$/.test(code)) { $('cMsg').textContent = '방 코드는 영문·숫자 4~12자로 해 주세요.'; return; }
     if (!cls.length) { $('cMsg').textContent = '반 목록을 넣어 주세요.'; return; }
-    var doc = { name: $('cName').value.trim() || code, classes: cls, teacherHash: (window.BRIDGE_CONFIG || {}).teacherHash, settings: { bonus: 'after8', sandbox: 'after3' }, created: Date.now() };
+    var doc = { name: $('cName').value.trim() || code, classes: cls, settings: { bonus: 'after8', sandbox: 'after3' }, created: Date.now() };
     DB.createRoom(code, doc).then(function () { toast('방을 만들었어요! 학생들에게 방 코드 ' + code + '를 알려 주세요.'); openRoom(code, doc); },
       function (e) { $('cMsg').textContent = e && e.message === 'exists' ? '이미 있는 방 코드예요. 다른 코드를 써 주세요.' : '만들지 못했어요. 연결을 확인해 주세요.'; });
   };
 }
 function pwChange() {
-  showModal('<h2>🔑 선생님 비밀번호 변경</h2><p class="small">비밀번호는 <b>모든 기가콩 수업 게임이 같이</b> 써요. 원문은 어디에도 저장하지 않고, 바꾼 값(해시)만 각 게임의 config.js에 넣어요.</p>' +
+  showModal('<h2>🔑 선생님 비밀번호 변경</h2><p class="small">이 게임의 교사 계정 비밀번호를 바꿔요. 비밀번호는 Firebase 로그인 서버에만 저장돼요.</p>' +
     '<div class="field"><label>지금 비밀번호</label><input id="p0" type="password"></div><div class="field"><label>새 비밀번호 (6자 이상)</label><input id="p1" type="password"></div><div class="field"><label>새 비밀번호 한 번 더</label><input id="p2" type="password"></div>' +
-    '<p class="msg" id="pMsg"></p><div id="pOut"></div><div class="row" style="margin-top:10px"><button class="btn y" id="pGo">새 해시 만들기</button><button class="btn o" onclick="hideModal()">닫기</button></div>');
+    '<p class="msg" id="pMsg"></p><div class="row" style="margin-top:10px"><button class="btn y" id="pGo">바꾸기</button><button class="btn o" onclick="hideModal()">닫기</button></div>');
   $('pGo').onclick = function () {
-    if (!teacherHashOK(gkHash($('p0').value))) { $('pMsg').textContent = '지금 비밀번호가 달라요.'; return; }
-    if ($('p1').value.length < 6) { $('pMsg').textContent = '새 비밀번호는 6자 이상으로 해 주세요.'; return; }
     if ($('p1').value !== $('p2').value) { $('pMsg').textContent = '새 비밀번호가 서로 달라요.'; return; }
-    var h = gkHash($('p1').value); $('pMsg').textContent = '';
-    $('pOut').innerHTML = '<p style="margin-top:8px"><b>아래 한 줄을 복사해서</b> 각 게임 저장소의 <code>config.js</code>에 있는 <code>teacherHash</code> 줄과 바꿔 주세요. GitHub에 올린 뒤부터 새 비밀번호로 들어가요.</p>' +
-      '<input id="pHash" readonly style="width:100%;font-size:13px;margin-top:6px" value="  teacherHash: \'' + h + '\'"><div class="row" style="margin-top:6px"><button class="btn sm" id="pCopy">복사</button></div>';
-    $('pCopy').onclick = function () { $('pHash').select(); try { navigator.clipboard.writeText($('pHash').value); } catch (e) { document.execCommand('copy'); } this.textContent = '복사했어요 ✔'; };
+    $('pMsg').textContent = '바꾸는 중…';
+    DB.changeTeacherPw($('p0').value, $('p1').value).then(function () { hideModal(); toast('비밀번호를 바꿨어요.'); }, function (e) { $('pMsg').textContent = String(e); });
   };
 }
 function entries() {
@@ -250,4 +257,6 @@ function renderGal() {
     document.querySelectorAll('[data-d]').forEach(function (b) { twoClick(b, '한 번 더!', function () { DB.deleteWork(T.code, b.dataset.d).then(function () { toast('지웠어요'); renderGal(); }); }); });
   });
 }
-loginView();
+// 처음 열면: 이미 교사 계정으로 로그인돼 있으면 바로 현황판
+$('app').innerHTML = '<p style="padding:40px;text-align:center">불러오는 중…</p>';
+DB.ready.then(function () { if (DB.isTeacher()) home(); else loginView(); });

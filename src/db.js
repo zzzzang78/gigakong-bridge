@@ -24,8 +24,9 @@ function sha256(ascii) {
   for (i = 0; i < 8; i++) for (j = 3; j + 1; j--) { var b = (hash[i] >> (j * 8)) & 255; res += ((b < 16) ? 0 : '') + b.toString(16); }
   return res;
 }
-// ---- 선생님 공통 비밀번호 (기가콩 수업 게임 공통 방식) ----
-// 한글로 치든 영문 자판으로 치든 같은 비밀번호로 보이게: 한글 → 두벌식 자판 글자로 바꾼 뒤 소문자로
+// ---- 선생님 비밀번호 ----
+// 비밀번호는 코드 어디에도 없고, Firebase 로그인 서버만 확인해요.
+// 한글로 치든 영문 자판으로 치든 같게: 한글 → 두벌식 자판 글자로 바꾼 뒤 소문자로 보내요.
 var GK_CHO = 'r R s e E f a q Q t T d w W c z x v g'.split(' ');
 var GK_JUNG = 'k o i O j p u P h hk ho hl y n nj np nl b m ml l'.split(' ');
 var GK_JONG = ' r R rt s sw sg e f fr fa fq ft fx fv fg a q qt t T d w c z x v g'.split(' ');
@@ -40,21 +41,6 @@ function gkKeys(pw) {
   }
   return out.replace(/\s+/g, '').toLowerCase();
 }
-function gkHash(pw) { return sha256(unescape(encodeURIComponent('gigakong-teacher|' + gkKeys(pw)))); }
-function teacherHashOK(h) { var c = (window.BRIDGE_CONFIG || {}).teacherHash; return !!c && h === c; }
-var GK_TKEY = 'gigakong_teacher_v1';
-function gkTeacherSaved() {      // 다른 기가콩 게임 교사용에서 로그인했으면 그대로 사용
-  try {
-    var s = JSON.parse(sessionStorage.getItem(GK_TKEY) || localStorage.getItem(GK_TKEY) || 'null');
-    if (s && teacherHashOK(s.h) && (!s.exp || s.exp > Date.now())) return true;
-  } catch (e) {}
-  return false;
-}
-function gkTeacherSave(h, keep) {
-  var v = JSON.stringify({ h: h, exp: keep ? Date.now() + 30 * 864e5 : 0 });
-  try { sessionStorage.setItem(GK_TKEY, v); if (keep) localStorage.setItem(GK_TKEY, v); } catch (e) {}
-}
-function gkTeacherLogout() { try { sessionStorage.removeItem(GK_TKEY); localStorage.removeItem(GK_TKEY); } catch (e) {} }
 function hashOf(text) { return sha256(unescape(encodeURIComponent('kongbridge|' + text))); }
 
 var DB = (function () {
@@ -75,8 +61,15 @@ var DB = (function () {
   function lload() { try { return JSON.parse(localStorage.getItem(LKEY)) || { rooms: {} }; } catch (e) { return { rooms: {} }; } }
   function lsave(d) { try { localStorage.setItem(LKEY, JSON.stringify(d)); } catch (e) {} }
   function lroom(d, code) { return d.rooms[code]; }
+  var LT = 'kongbridge_local_teacher';
   var local = {
     mode: 'local',
+    ready: Promise.resolve(),
+    isTeacher: function () { try { return sessionStorage.getItem(LT) === '1'; } catch (e) { return false; } },
+    teacherSignIn: function (pw) { if (!pw) return Promise.reject('비밀번호를 넣어 주세요.'); try { sessionStorage.setItem(LT, '1'); } catch (e) {} return Promise.resolve(); },
+    teacherSignOut: function () { try { sessionStorage.removeItem(LT); } catch (e) {} return Promise.resolve(); },
+    createTeacher: function () { return Promise.reject('연습 모드에서는 필요 없어요.'); },
+    changeTeacherPw: function () { return Promise.reject('연습 모드에서는 바꿀 수 없어요.'); },
     getRoom: function (code) { var r = lroom(lload(), code); return Promise.resolve(r ? clone0(r.doc) : null); },
     createRoom: function (code, doc) { var d = lload(); if (d.rooms[code]) return Promise.reject(new Error('exists')); d.rooms[code] = { doc: doc, students: {}, board: { s: {} } }; lsave(d); return Promise.resolve(); },
     updateRoom: function (code, patch) { var d = lload(); if (!d.rooms[code]) return Promise.reject(new Error('no room')); deepMerge(d.rooms[code].doc, patch); lsave(d); return Promise.resolve(); },
@@ -100,13 +93,57 @@ var DB = (function () {
   function clone0(o) { return JSON.parse(JSON.stringify(o)); }
   if (!useFire) return local;
 
-  // ---- Firebase Firestore ----
+  // ---- Firebase Firestore + 로그인 ----
   firebase.initializeApp(fb);
   var fs = firebase.firestore();
+  var auth = firebase.auth();
+  var TEMAIL = CFG.teacherEmail || 'teacher@zzzzang78.github.io';
   try { fs.enablePersistence({ synchronizeTabs: true }).catch(function () {}); } catch (e) {}
+  // 학생은 익명 로그인, 선생님은 교사 계정 로그인. 서버 규칙이 교사 계정만 방·설정·초기화를 바꿀 수 있게 막아요.
+  var ready = new Promise(function (res) {
+    var done = false;
+    auth.onAuthStateChanged(function (u) {
+      if (u) { if (!done) { done = true; res(u); } return; }
+      auth.signInAnonymously().catch(function (e) { console.warn('익명 로그인 실패', e); if (!done) { done = true; res(null); } });
+    });
+  });
+  function authMsg(e) {
+    var c = (e && e.code) || '';
+    if (/wrong-password|invalid-credential|invalid-login-credentials|user-not-found/.test(c)) return '비밀번호가 달라요.';
+    if (/too-many-requests/.test(c)) return '시도가 너무 많아요. 잠시 뒤에 다시 해 주세요.';
+    if (/email-already-in-use/.test(c)) return '교사 계정이 이미 있어요. 로그인해 주세요.';
+    if (/weak-password/.test(c)) return '비밀번호는 6자 이상이어야 해요.';
+    if (/operation-not-allowed/.test(c)) return 'Firebase에서 이메일 로그인이 꺼져 있어요.';
+    if (/network/.test(c)) return '인터넷 연결을 확인해 주세요.';
+    return '로그인하지 못했어요. (' + (c || e) + ')';
+  }
+  function backToAnon() { return auth.signOut().then(function () { return auth.signInAnonymously(); }).catch(function () {}); }
   function room(code) { return fs.collection(COL).doc(code); }
-  return {
+  var api = {
     mode: 'fire',
+    ready: ready,
+    isTeacher: function () { var u = auth.currentUser; return !!(u && u.email && u.email.toLowerCase() === TEMAIL.toLowerCase()); },
+    teacherSignIn: function (pw, keep) {
+      var P = firebase.auth.Auth.Persistence;
+      return ready.then(function () { return auth.setPersistence(keep ? P.LOCAL : P.SESSION); })
+        .then(function () { return auth.signInWithEmailAndPassword(TEMAIL, gkKeys(pw)); })
+        .catch(function (e) { throw authMsg(e); });
+    },
+    teacherSignOut: function () { return backToAnon(); },
+    createTeacher: function (pw) {
+      if (gkKeys(pw).length < 6) return Promise.reject('비밀번호는 6자 이상이어야 해요.');
+      return ready.then(function () { return auth.setPersistence(firebase.auth.Auth.Persistence.SESSION); })
+        .then(function () { return auth.createUserWithEmailAndPassword(TEMAIL, gkKeys(pw)); })
+        .catch(function (e) { throw authMsg(e); });
+    },
+    changeTeacherPw: function (cur, nw) {
+      var u = auth.currentUser;
+      if (!u || !api.isTeacher()) return Promise.reject('먼저 로그인해 주세요.');
+      if (gkKeys(nw).length < 6) return Promise.reject('새 비밀번호는 6자 이상이어야 해요.');
+      var cred = firebase.auth.EmailAuthProvider.credential(TEMAIL, gkKeys(cur));
+      return u.reauthenticateWithCredential(cred).catch(function () { throw '지금 비밀번호가 달라요.'; })
+        .then(function () { return u.updatePassword(gkKeys(nw)).catch(function (e) { throw authMsg(e); }); });
+    },
     getRoom: function (code) { return room(code).get().then(function (s) { return s.exists ? s.data() : null; }); },
     createRoom: function (code, doc) {
       return room(code).get().then(function (s) {
@@ -132,9 +169,16 @@ var DB = (function () {
     setWork: function (code, wid, doc) { return room(code).collection('board').doc(wid).set(doc, { merge: true }); },
     deleteWork: function (code, wid) { return room(code).collection('board').doc(wid).delete(); },
     watchBoard: function (code, cb) {
-      return room(code).collection('board').doc('main').onSnapshot(function (s) { cb(s.exists ? s.data() : { s: {} }); }, function () {});
+      var un = null, stop = false;
+      ready.then(function () { if (!stop) un = room(code).collection('board').doc('main').onSnapshot(function (s) { cb(s.exists ? s.data() : { s: {} }); }, function () {}); });
+      return function () { stop = true; if (un) un(); };
     }
   };
+  // 모든 읽기·쓰기는 로그인이 끝난 뒤에 해요
+  ['getRoom', 'createRoom', 'updateRoom', 'listRooms', 'getStudent', 'setStudent', 'listStudents', 'setBoard', 'removeBoard', 'getBoard', 'listWorks', 'setWork', 'deleteWork'].forEach(function (k) {
+    var f = api[k]; api[k] = function () { var a = arguments; return ready.then(function () { return f.apply(api, a); }); };
+  });
+  return api;
 })();
 
 // 시간 표시

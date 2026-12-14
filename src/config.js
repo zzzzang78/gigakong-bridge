@@ -11,7 +11,6 @@ window.BRIDGE_CONFIG = {
     appId: ''
   },
   collection: 'bridge_rooms',   // Firestore에서 쓸 컬렉션 이름 (다른 게임과 섞이지 않게)
-  // 선생님 비밀번호 (모든 기가콩 수업 게임 공통). 원문이 아니라 해시값이에요.
-  // 바꾸려면 교사용 화면의 [🔑 비밀번호 변경]에서 새 해시를 만들어 여기에 붙여 넣으세요.
-  teacherHash: '80347d3643431a7daba33b6b39a3a6787854b35462c287b5ef028bdfc2785705'
+  // 선생님 로그인용 계정 이름 (실제 메일 주소가 아니에요). 비밀번호는 Firebase 로그인 서버에만 있어요.
+  teacherEmail: 'teacher@zzzzang78.github.io'
 };

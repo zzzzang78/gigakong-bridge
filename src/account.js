@@ -84,6 +84,7 @@ function doLogin(f) {
       var ph = hashOf(code + '|' + id + '|' + f.pin);
       if (st && st.pinHash && st.pinHash !== ph) throw 'PIN이 달라요. 잊어버렸다면 선생님께 PIN 초기화를 부탁해요.';
       ACC.code = code; ACC.id = id; ACC.room = room; ACC.practice = false; ACC.teacher = false;
+      if (DB.isTeacher()) DB.teacherSignOut();
       var remote = null; try { remote = st && st.data ? JSON.parse(st.data) : null; } catch (e) {}
       var P = mergeP(remote, localLoad()) || emptyP({ cls: f.cls, kind: f.kind, no: String(f.no).trim(), nick: autoNick(f) });
       P.nick = autoNick(f); P.cls = f.cls; P.kind = f.kind; P.no = String(f.no).trim();
@@ -97,6 +98,7 @@ function doLogin(f) {
 }
 function practiceLogin(f) {
   ACC.practice = true; ACC.teacher = false; ACC.code = ''; ACC.room = null;
+  if (DB.isTeacher()) DB.teacherSignOut();
   ACC.id = f.kind === '개인' ? 'p' + (String(f.no).trim() || '0') : f.cls + '-' + f.no + '모둠';
   ACC.P = localLoad() || emptyP({ cls: f.cls, kind: f.kind, no: String(f.no).trim(), nick: autoNick(f) || '연습' });
   if (autoNick(f)) ACC.P.nick = autoNick(f);
@@ -104,9 +106,11 @@ function practiceLogin(f) {
   return Promise.resolve();
 }
 function teacherLogin(code, pw) {
-  // 선생님 모드: 비밀번호만 확인. 방은 첫 화면에 적힌 방 코드 → 교사용에서 마지막으로 연 방 순으로 자동 연결
-  var h = gkHash(pw);
-  if (!teacherHashOK(h)) return Promise.reject('비밀번호가 달라요.');
+  // 선생님 모드: 교사 계정으로 로그인(서버가 비밀번호 확인). 방은 첫 화면 방 코드 → 교사용에서 마지막으로 연 방 순으로 자동 연결
+  if (!pw) return Promise.reject('비밀번호를 넣어 주세요.');
+  return DB.teacherSignIn(pw, false).then(function () { return teacherEnter(code); });
+}
+function teacherEnter(code) {
   code = (code || '').trim().toUpperCase();
   if (!code) { try { code = localStorage.getItem('kongbridge_t_last') || ''; } catch (e) {} }
   function asTeacher(room) {
