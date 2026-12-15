@@ -146,6 +146,7 @@ var LOGIN = { kind: '모둠' };
   $('pin').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('goBtn').click(); });
   $('practiceBtn').onclick = function () { practiceLogin(form()).then(afterLogin); };
   $('teachBtn').onclick = function () {
+    if (DB.isTeacher()) { teacherEnter($('roomCode').value).then(afterLogin); return; }
     showModal('<h2>👩‍🏫 선생님 모드</h2><p>선생님 비밀번호만 넣으면 돼요.<br><span class="small">모든 단계 ⭐⭐⭐ · 예시 정답 버튼 · 코인 무한 · 예산 제한 없음 · 랭킹 제외. 교사용에서 연 방이 있으면 그 방 작품 전시관에 예시 작품도 올릴 수 있어요.</span></p>' +
       '<div class="field"><label>비밀번호</label><input type="password" id="tPw" style="width:220px"></div><p class="small" id="tMsg" style="color:#d62f2f"></p>' +
       '<div class="btns"><button class="btn y" id="tOk">확인</button><button class="btn o" onclick="hideModal()">취소</button></div>');
@@ -153,6 +154,8 @@ var LOGIN = { kind: '모둠' };
     var ok = function () { teacherLogin($('roomCode').value, $('tPw').value).then(function () { hideModal(); afterLogin(); }, function (e) { $('tMsg').textContent = typeof e === 'string' ? e : '연결이 안 돼요.'; }); };
     $('tOk').onclick = ok; $('tPw').onkeydown = function (e) { if (e.key === 'Enter') ok(); };
   };
+  // 교사용 현황판에서 넘어오면(?t=1) 비밀번호 없이 바로 선생님 모드
+  if (/[?&]t=1/.test(location.search)) DB.ready.then(function () { if (DB.isTeacher()) teacherEnter('').then(afterLogin); });
   if (DB.mode === 'local') $('dbMode').textContent = '💻 이 노트북 저장 모드 (Firebase 설정 전)';
 })();
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -196,7 +199,7 @@ function showLevels() {
     var so = sandboxOpen();
     h += '<button class="lvc lab ' + (so ? '' : 'lock') + '" id="labCard"><span class="no">' + (so ? '' : '🔒 ') + '🧪 자유 설계</span><span class="tt">실험실</span><span class="sb">계곡 폭·차·지형을 바꿔 실험하고 🖼️ 작품 전시관에 자랑하기!</span><span class="sb">' + (so ? '예산 걱정 없음' : (roomSetting('sandbox', 'after3') === 'closed' ? '선생님이 닫아 두었어요' : roomSetting('sandbox', 'after3') === 'after8' ? '8단계를 깨면 열려요' : '3단계를 깨면 열려요')) + '</span></button>';
     h += '<button class="lvc tutc ' + (r.tutorial ? 'clear' : '') + '" id="tutCard"><span class="no">🎓 0단계 · 기초</span><span class="tt">힘 실험실 + 따라 하기</span><span class="sb">압축·인장·힘의 분산과 조작법을 배워요.<br>1~8단계를 깨면 보너스가 열려요.</span><span class="st">' + (r.tutorial ? '✅ 수료' : '👉 여기부터!') + '</span></button>';
-    h += '</div><div class="btns">' + (ACC.code ? '<button class="btn y" id="lvRank">🏆 순위</button>' : '') + '<button class="btn o" id="lvGallery">🖼️ 작품 전시관</button><button class="btn o" id="lvGarage">🚗 차 꾸미기</button><button class="btn o" id="lvBadge">🏅 배지</button><button class="btn o" id="lvRec">📊 내 기록</button><button class="btn o" id="lvOut">나가기</button></div>';
+    h += '</div><div class="btns">' + (ACC.code ? '<button class="btn y" id="lvRank">🏆 순위</button>' : '') + '<button class="btn o" id="lvGallery">🖼️ 작품 전시관</button><button class="btn o" id="lvGarage">🚗 차 꾸미기</button><button class="btn o" id="lvBadge">🏅 배지</button><button class="btn o" id="lvRec">📊 내 기록</button>' + (ACC.teacher ? '<a class="btn g" href="teacher.html" style="text-decoration:none">📊 선생님 현황판으로</a>' : '') + '<button class="btn o" id="lvOut">나가기</button></div>';
     var el = $('levels'); el.innerHTML = h; el.classList.add('show');
     el.querySelectorAll('.lvc[data-i]').forEach(function (b) {
       b.onclick = function () { var i = +b.dataset.i; if (!unlocked(i)) { toast(LEVELS[i].bonus ? '🔒 보너스는 8단계를 깨면 열려요' : i === 0 ? '🔒 따라 하기 연습을 먼저 마쳐 줘!' : '🔒 앞 단계를 먼저 깨 줘!'); return; } el.classList.remove('show'); openLevel(i); };
@@ -382,6 +385,38 @@ function dragTarget(from, pt) {
   }
   return best || [fx, fy];
 }
+// 길게 끌기: 최대 길이를 넘으면 여러 부재로 자동으로 나눠 놓기
+function chainTo(from, pt) {
+  var lv = L(), mat = MAT[S.tool], near = nodeAtPx(pt), T;
+  if (near) T = near.p.slice();
+  else T = [Math.max(0, Math.min(lv.W, Math.round(wx(pt.x)))), Math.max(lv.yMin, Math.min(lv.yMax, Math.round(wy(pt.y))))];
+  var D = Math.hypot(T[0] - from[0], T[1] - from[1]);
+  if (D <= mat.maxLen + 1e-6 || !nodeOK(lv, T)) return [from.slice(), dragTarget(from, pt)];
+  for (var n = Math.ceil(D / mat.maxLen); n <= Math.ceil(D / mat.maxLen) + 6; n++) {
+    var pts = [from.slice()], ok = true;
+    for (var i = 1; i <= n; i++) {
+      var q = i === n ? T.slice() : [Math.round(from[0] + (T[0] - from[0]) * i / n), Math.round(from[1] + (T[1] - from[1]) * i / n)], pr = pts[pts.length - 1];
+      if (q[0] === pr[0] && q[1] === pr[1]) { ok = false; break; }
+      if (memberProblem(lv, pr, q, S.tool)) { ok = false; break; }
+      pts.push(q);
+    }
+    if (ok) return pts;
+  }
+  return [from.slice(), dragTarget(from, pt)];
+}
+function tryAddChain(pts) {
+  if (pts.length <= 2) return tryAdd(pts[0], pts[1]);
+  var add = [];
+  for (var i = 0; i < pts.length - 1; i++) {
+    var p = pts[i], q = pts[i + 1], prob = memberProblem(L(), p, q, S.tool);
+    if (prob) { say(prob + '!', 'shock'); return false; }
+    if (!S.design.some(function (d) { return sameMem(d, p, q); })) add.push({ m: S.tool, p: p.slice(), q: q.slice() });
+  }
+  if (!add.length) { say('거기엔 벌써 부재가 있어!', 'think'); return false; }
+  pushHist(); add.forEach(function (d) { S.design.push(d); }); changed();
+  say(MAT[S.tool].name + ' <b>' + add.length + '개</b>를 이어서 놓았어! (한 개는 최대 ' + mtxt(MAT[S.tool].maxLen) + ')', 'fix');
+  return true;
+}
 cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 // 부재 놓기: 끌기 + 클릭-클릭(이어 그리기) + 키보드
 function tryAdd(p, q) {
@@ -435,7 +470,7 @@ cv.addEventListener('pointermove', function (e) {
   var pt = evPos(e); S.mouse = pt;
   if (S.drag) {
     if (Math.hypot(pt.x - S.drag.start.x, pt.y - S.drag.start.y) > 8) S.drag.moved = true;
-    S.drag.to = dragTarget(S.drag.from, pt);
+    S.drag.chain = chainTo(S.drag.from, pt); S.drag.to = S.drag.chain[S.drag.chain.length - 1];
   }
   updateTip(pt);
 });
@@ -443,7 +478,7 @@ cv.addEventListener('pointerup', function (e) {
   if (!S.drag) return;
   var dr = S.drag; S.drag = null;
   if (!dr.moved) { clickPoint(dr.from); return; }      // 제자리 클릭 → 클릭-클릭 방식
-  if (tryAdd(dr.from, dr.to)) S.pick = null;
+  if (dr.chain ? tryAddChain(dr.chain) : tryAdd(dr.from, dr.to)) S.pick = null;
 });
 cv.addEventListener('pointerleave', function () { S.mouse = null; $('tip').style.display = 'none'; });
 function eraseAt(pt) {
@@ -475,7 +510,10 @@ document.addEventListener('keydown', function (e) {
 function updateTip(pt) {
   var t = $('tip'), txt = '';
   var pv = S.drag && S.drag.moved ? S.drag : S.pick ? { from: S.pick, to: dragTarget(S.pick, pt) } : null;
-  if (pv && pv.to) {
+  if (pv && pv.chain && pv.chain.length > 2) {
+    var tl = 0, tc = 0; for (var ci = 0; ci < pv.chain.length - 1; ci++) { var cl = Math.hypot(pv.chain[ci + 1][0] - pv.chain[ci][0], pv.chain[ci + 1][1] - pv.chain[ci][1]); tl += cl; tc += Math.round(cl * MAT[S.tool].cost / 100) * 100; }
+    txt = MAT[S.tool].name + ' ' + (pv.chain.length - 1) + '개 · ' + mtxt(tl) + ' · ' + won(tc);
+  } else if (pv && pv.to) {
     var p = pv.from, q = pv.to, len = Math.hypot(q[0] - p[0], q[1] - p[1]);
     txt = MAT[S.tool].name + ' ' + mtxt(len) + ' · ' + won(Math.round(len * MAT[S.tool].cost / 100) * 100);
   } else if (S.mode === 'design') {
@@ -485,6 +523,7 @@ function updateTip(pt) {
     var mj = memberAtPx(pt, true);
     if (mj >= 0) {
       var m = S.sim.members[mj], f = S.mode === 'review' ? m.peakF : m.fs, lim = f >= 0 ? m.mat.tMax : m.mat.cMax;
+      if (S.mode === 'review' && zeroSet()[mj]) txt = m.mat.name + ' · 무력부재 (힘을 거의 안 받았어)'; else
       txt = m.mat.name + ' · ' + (Math.abs(f) < 300 ? '힘 거의 없음' : (f > 0 ? '인장(당김) ' : '압축(누름) ') + Math.round(Math.abs(f) / (lim || 1) * 100) + '%') + (S.mode === 'review' ? ' (최대)' : '');
     }
   }
@@ -546,6 +585,14 @@ function simTick() {
       if (sim.state === 'fail' && S.endTimer > 1.6 && !S.res) onFail();
     }
   }
+}
+// 무력부재: 시험 중 가장 큰 힘의 8%도 받지 않은 부재 (도로는 빼고)
+function zeroSet() {
+  var sim = S.sim, out = {}; if (!sim) return out;
+  var mf = 0; sim.members.forEach(function (m) { if (!m.broken) mf = Math.max(mf, Math.abs(m.peakF)); });
+  if (!mf) return out;
+  sim.members.forEach(function (m, i) { if (!m.broken && m.m !== 'road' && Math.abs(m.peakF) < mf * 0.08) out[i] = 1; });
+  return out;
 }
 function memberStats() {
   var sim = S.sim, mx = -1, mf = 0;
@@ -711,7 +758,7 @@ function reveal(correct) {
   else if (ni >= 0) btn = '<button class="btn g" id="nxBtn">' + (LEVELS[ni].bonus ? '🎁 보너스 ' + LEVELS[ni].label.slice(1) : '다음 단계') + ' ▶</button>';
   else btn = '<button class="btn g" id="nxBtn">🏆 마무리</button>';
   banner('🔍 시험 중 가장 큰 힘을 받은 부재: ' + mx + '<div class="small">반짝이는 부재예요. 다른 부재에 마우스를 올리면 받은 힘을 볼 수 있어요.</div>' +
-    (lv.concept ? '<div class="concept">🐵 ' + lv.concept + '</div>' : '') + (lv.real ? '<div class="small">🌉 실제 다리: ' + lv.real + '</div>' : '') +
+    (lv.concept ? '<div class="concept">🐵 ' + lv.concept + '</div>' : '') + (function () { var n = Object.keys(zeroSet()).length; return n ? '<div class="small">⚪ <b>회색 점선 + 0</b> 표시는 <b>무력부재</b> ' + n + '개예요. 이번 시험에서 힘을 거의 받지 않았어요. 빼고 다시 시험해 보면 어떨까?</div>' : ''; })() + (lv.real ? '<div class="small">🌉 실제 다리: ' + lv.real + '</div>' : '') +
     '<div class="btns">' + btn + '<button class="btn o" id="rdBtn">✏️ 다시 설계' + (lv.sandbox ? '' : ' (별 더 받기)') + '</button>' + (ACC.code && !lv.sandbox ? '<button class="btn o" id="rkBtn">🏆 랭킹</button>' : '') + '</div>', true);
   if (lv.concept) say((correct ? '퀴즈도 정답! ' : '') + lv.concept, correct ? 'thumb' : 'idea');
   $('nxBtn').onclick = function () { if (lv.sandbox) openSandboxSetup(); else if (ni >= 0) openLevel(ni); else ending(); };

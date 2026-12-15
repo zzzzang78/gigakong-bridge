@@ -37,6 +37,7 @@ function setSaveStatus(s) {
   var el = document.getElementById('saveSt'); if (!el) return;
   var map = { local: ['💻 이 노트북에만 저장', '#fff'], wait: ['⏳ 곧 저장돼요', '#fff3c4'], saving: ['⏳ 저장 중…', '#fff3c4'], ok: ['☁️ 저장됨', '#d3f9d8'], off: ['📴 연결 대기 (나중에 저장)', '#ffe3e3'], teacher: ['👩‍🏫 선생님 (기록 안 함)', '#fff'] };
   var v = map[s] || map.local; el.textContent = v[0]; el.style.background = v[1];
+  var td = document.getElementById('tDash'); if (td) td.style.display = s === 'teacher' ? '' : 'none';
 }
 
 function boardSummary(P) {

@@ -52,6 +52,13 @@ function strokeMember(a, b, m, color, extra) {
     c.beginPath(); c.moveTo(sx(a[0]), sy(a[1])); c.lineTo(sx(b[0]), sy(b[1])); c.stroke(); c.setLineDash([]);
   }
   if (m === 'concrete' && !(extra && extra.plain)) { c.strokeStyle = 'rgba(90,85,75,.35)'; c.lineWidth = Math.max(1, w * 0.18); c.setLineDash([2, w * 0.5]); c.beginPath(); c.moveTo(sx(a[0]), sy(a[1])); c.lineTo(sx(b[0]), sy(b[1])); c.stroke(); c.setLineDash([]); }
+  if (extra && extra.zero) {
+    c.strokeStyle = '#6b7280'; c.lineWidth = Math.max(2, w * 0.35); c.setLineDash([Math.max(4, w * 0.8), Math.max(4, w * 0.7)]);
+    c.beginPath(); c.moveTo(sx(a[0]), sy(a[1])); c.lineTo(sx(b[0]), sy(b[1])); c.stroke(); c.setLineDash([]);
+    var zx = (sx(a[0]) + sx(b[0])) / 2, zy = (sy(a[1]) + sy(b[1])) / 2, zr = Math.max(9, V.s * 0.2);
+    c.fillStyle = '#fff'; c.strokeStyle = '#6b7280'; c.lineWidth = 2; c.beginPath(); c.arc(zx, zy, zr, 0, 7); c.fill(); c.stroke();
+    c.fillStyle = '#4b5563'; c.font = '800 ' + Math.round(zr * 1.2) + 'px Pretendard, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('0', zx, zy + 1); c.textBaseline = 'alphabetic';
+  }
   if (m === 'steel' && !(extra && extra.plain)) { c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = Math.max(1, w * 0.2); c.beginPath(); c.moveTo(sx(a[0]), sy(a[1])); c.lineTo(sx(b[0]), sy(b[1])); c.stroke(); }
 }
 function drawJoint(p, anchor, hl) {
@@ -96,6 +103,13 @@ function drawDesign(lv) {
     var tq = S.kc && S.kc.on ? [S.kc.x, S.kc.y] : (S.mouse ? dragTarget(S.pick, S.mouse) : null);
     pv = { p: S.pick, q: tq };
   }
+  if (S.drag && S.drag.moved && S.drag.chain && S.drag.chain.length > 2) {
+    var ch = S.drag.chain; c.globalAlpha = 0.65;
+    for (var ci = 0; ci < ch.length - 1; ci++) strokeMember(ch[ci], ch[ci + 1], S.tool, memberProblem(lv, ch[ci], ch[ci + 1], S.tool) ? '#e5484d' : MAT[S.tool].color);
+    c.globalAlpha = 1; for (var cj = 1; cj < ch.length; cj++) drawJoint(ch[cj], false);
+    c.strokeStyle = '#ff8a00'; c.lineWidth = 4; c.beginPath(); c.arc(sx(ch[0][0]), sy(ch[0][1]), Math.max(10, V.s * 0.25), 0, 7); c.stroke();
+    pv = null;
+  }
   if (pv) {
     var p = pv.p, q = pv.q;
     c.strokeStyle = 'rgba(229,149,27,.55)'; c.lineWidth = 2; c.setLineDash([4, 5]);
@@ -135,6 +149,7 @@ function drawDesign(lv) {
 function drawSim(lv) {
   var sim = S.sim; if (!sim) return;
   var c = ctx, order = ['road', 'cable', 'concrete', 'wood', 'steel'], R = S.res, t = performance.now() / 1000;
+  var ZS = S.mode === 'review' ? zeroSet() : {};
   order.forEach(function (mt) {
     sim.members.forEach(function (m, i) {
       if (m.broken || m.m !== mt) return;
@@ -148,6 +163,7 @@ function drawSim(lv) {
         col = forceColor(m.peakF, m.mat);
         if (R && i === R.maxI) ex = { glow: 'rgba(255,215,0,' + (0.5 + 0.4 * Math.sin(t * 6)) + ')', plain: true };
         else ex = { plain: true };
+        if (ZS[i]) { col = '#c4c8cf'; ex = { plain: true, zero: true }; }
       } else {
         col = forceColor(m.fs, m.mat); ex = { plain: true };
         if (m.ratio > 0.85) ex.glow = 'rgba(255,80,0,' + (0.3 + 0.3 * Math.sin(t * 14)) + ')';

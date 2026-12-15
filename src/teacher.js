@@ -51,7 +51,7 @@ function loginView() {
 }
 function home() {
   $('app').innerHTML = '<header><h1>🌉 기가콩 교량설계사무소 · 교사용</h1><span class="room" id="roomPill">방을 골라 주세요</span><span class="live" id="live"></span>' +
-    '<a class="btn o sm" href="index.html" target="_blank" style="text-decoration:none">🎓 학생 화면</a><button class="btn o sm" id="pwBtn">🔑 비밀번호 변경</button><button class="btn o sm" id="out">로그아웃</button></header>' +
+    '<a class="btn y sm" href="index.html?t=1" style="text-decoration:none" title="모든 단계 ⭐⭐⭐ · 예시 정답 버튼 · 예산 제한 없음">🎮 선생님 모드 (정답 보기)</a><a class="btn o sm" href="index.html" target="_blank" style="text-decoration:none">🎓 학생 화면</a><button class="btn o sm" id="pwBtn">🔑 비밀번호 변경</button><button class="btn o sm" id="out">로그아웃</button></header>' +
     '<nav><button data-t="rooms">🏫 방 관리</button><button data-t="prog">📊 진행 현황</button><button data-t="rank">🏆 랭킹</button><button data-t="gal">🖼️ 작품 전시관</button><button data-t="set">⚙️ 설정</button></nav><main id="main"></main>';
   document.querySelectorAll('nav button').forEach(function (b) {
     b.onclick = function () { if (b.dataset.t !== 'rooms' && !T.code) { toast('먼저 방을 골라 주세요.'); return; } T.tab = b.dataset.t; render(); };
@@ -90,13 +90,24 @@ function renderRooms() {
     });
   }, function () { $('roomList').textContent = '방 목록을 불러오지 못했어요.'; });
   $('cGo').onclick = function () {
+    var go = this; if (go.disabled) return;
     var code = $('cCode').value.trim().toUpperCase();
     var cls = $('cCls').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
     if (!/^[A-Z0-9]{4,12}$/.test(code)) { $('cMsg').textContent = '방 코드는 영문·숫자 4~12자로 해 주세요.'; return; }
     if (!cls.length) { $('cMsg').textContent = '반 목록을 넣어 주세요.'; return; }
     var doc = { name: $('cName').value.trim() || code, classes: cls, settings: { bonus: 'after8', sandbox: 'after3' }, created: Date.now() };
-    DB.createRoom(code, doc).then(function () { toast('방을 만들었어요! 학생들에게 방 코드 ' + code + '를 알려 주세요.'); openRoom(code, doc); },
-      function (e) { $('cMsg').textContent = e && e.message === 'exists' ? '이미 있는 방 코드예요. 다른 코드를 써 주세요.' : '만들지 못했어요. 연결을 확인해 주세요.'; });
+    go.disabled = true; $('cMsg').textContent = '만드는 중…';
+    DB.createRoom(code, doc).then(function () { go.disabled = false; openRoom(code, doc); showModal('<h2>✅ 방을 만들었어요!</h2><p>학생들에게 이 <b>방 코드</b>를 알려 주세요.</p><div style="font-size:44px;font-weight:900;letter-spacing:4px;text-align:center;margin:10px 0">' + esc(code) + '</div><p class="small">학생 화면 첫 칸 \'방 코드\'에 넣으면 돼요. 지금은 📊 진행 현황 화면이에요.</p><div class="row" style="margin-top:10px"><button class="btn y" onclick="hideModal()">확인</button></div>'); },
+      function (e) {
+        go.disabled = false;
+        if (e && e.message === 'exists') {
+          $('cMsg').innerHTML = '이미 있는 방 코드예요. <button class="btn sm" id="cOpen">그 방 열기</button> 또는 다른 코드를 써 주세요.';
+          $('cOpen').onclick = function () { DB.getRoom(code).then(function (r) { if (r) openRoom(code, r); }); };
+        } else {
+          var c = (e && (e.code || e.message)) || String(e);
+          $('cMsg').textContent = /permission/.test(c) ? '권한이 없어요. 로그아웃했다가 선생님 비밀번호로 다시 로그인해 주세요.' : '만들지 못했어요. 인터넷을 확인해 주세요. (' + c + ')';
+        }
+      });
   };
 }
 function pwChange() {

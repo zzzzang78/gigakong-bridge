@@ -35,7 +35,7 @@ function flRender() {
     ctrl = '<label class="flab-l">→ 옆에서 밀기</label><input type="range" id="flShear" min="0" max="100" value="' + Math.round(v.shear * 100) + '"><p class="fmis">' + (v.sheared ? '✔' : '⬜') + ' 끝까지 밀어 보기</p>';
   } else {
     var Q = FL_QUIZ[v.q];
-    side = '<p>마지막으로 확인해 볼까? <b>3문제</b>를 모두 맞히면 따라 하기 연습으로 넘어가요.</p><div class="fq">' + (v.q + 1) + ' / 3</div>';
+    side = '<p>마지막으로 확인해 볼까? <b>' + FL_QUIZ.length + '문제</b>를 모두 맞히면 따라 하기 연습으로 넘어가요.</p><div class="fq">' + (v.q + 1) + ' / ' + FL_QUIZ.length + '</div>';
     ctrl = Q ? '<p class="fqt">' + Q.text + '</p>' + Q.opts.map(function (o, i) { return '<button class="qopt fqo" data-i="' + i + '">' + o + '</button>'; }).join('') + '<p id="flQm" class="small" style="min-height:40px;font-weight:700"></p>' : '';
   }
   var ok = flPartOK();
@@ -66,7 +66,8 @@ function flPartOK() { var v = FL.v; return FL.part === 0 ? (v.minP <= -90 && v.m
 var FL_QUIZ = [
   { text: '양쪽 끝에서 막대를 <b>안쪽으로 미는</b> 힘을 받고 있어요. 이 막대가 받는 힘은?', pic: 'push', opts: ['압축 (누르는 힘)', '인장 (당기는 힘)'], a: 0, why: '안쪽으로 밀어 짧아지려고 하니까 압축이에요. 게임에서는 빨강!' },
   { text: '다리를 위에서 <b>매달고 있는 케이블</b>이 받는 힘은?', pic: 'cable', opts: ['압축 (누르는 힘)', '인장 (당기는 힘)'], a: 1, why: '다리 무게가 케이블을 아래로 잡아당기니까 인장이에요. 케이블은 인장만 버텨요.' },
-  { text: '1톤 차가 다리 <b>정확히 가운데</b>에 있어요. 왼쪽 지점이 받는 무게는?', pic: 'mid', opts: ['0톤', '0.5톤', '1톤'], a: 1, why: '가운데 있으면 양쪽 지점이 반씩 나눠 받아요. 이게 힘의 분산!' }
+  { text: '1톤 차가 다리 <b>정확히 가운데</b>에 있어요. 왼쪽 지점이 받는 무게는?', pic: 'mid', opts: ['0톤', '0.5톤', '1톤'], a: 1, why: '가운데 있으면 양쪽 지점이 반씩 나눠 받아요. 이게 힘의 분산!' },
+  { text: '짐이 <b>꼭대기 점</b>에만 실려 있어요. 가운데 <b>세로 부재(점선)</b>가 받는 힘은?', pic: 'zero', opts: ['압축 (누르는 힘)', '인장 (당기는 힘)', '거의 없음 (무력부재)'], a: 2, why: '아래 가운데 점에는 짐이 없고 양옆 부재가 일직선이라, 세로 부재는 힘을 받을 일이 없어요. 이런 부재를 <b>무력부재</b>라고 해요. 그래도 실제 다리에서는 흔들림을 막고 다른 하중에 대비해 남겨 두기도 해요.' }
 ];
 function flAnswer(i, b) {
   var v = FL.v, Q = FL_QUIZ[v.q];
@@ -83,7 +84,7 @@ function flFinish() {
   FL.done[3] = true; flClose();
   var P = normP(rec()), first = !P.forceLab; P.forceLab = true; saveP(); if (first) addCoins(50, '힘 실험실 완료');
   showModal('<div style="text-align:center">' + imgTag('kong_09_thumb', 'mhero') + '<h2>🔬 힘 실험실 끝!</h2>' +
-    '<div class="concept" style="text-align:left">📌 기억하기<br>· <b style="color:#d62f2f">압축</b> = 누르는 힘(짧아지려 함) · <b style="color:#1f5fd1">인장</b> = 당기는 힘(늘어나려 함)<br>· 하중은 부재를 따라 <b>지점</b>으로 전해지고, 여러 부재가 <b>나눠 받으면</b> 하나가 받는 힘이 줄어요<br>· <b>삼각형</b>은 모양이 변하지 않아서 튼튼해요</div>' +
+    '<div class="concept" style="text-align:left">📌 기억하기<br>· <b style="color:#d62f2f">압축</b> = 누르는 힘(짧아지려 함) · <b style="color:#1f5fd1">인장</b> = 당기는 힘(늘어나려 함)<br>· 하중은 부재를 따라 <b>지점</b>으로 전해지고, 여러 부재가 <b>나눠 받으면</b> 하나가 받는 힘이 줄어요<br>· <b>삼각형</b>은 모양이 변하지 않아서 튼튼해요<br>· 힘을 거의 받지 않는 부재는 <b>무력부재</b>예요</div>' +
     '<div class="btns"><button class="btn y" id="flGo">' + (rec().tutorial ? '단계 선택으로 ▶' : '🎓 따라 하기 연습으로 ▶') + '</button></div></div>');
   $('flGo').onclick = function () { hideModal(); if (rec().tutorial) showLevels(); else openTutorial(); };
 }
@@ -148,16 +149,24 @@ function flDraw() {
     txt(s > 0.6 ? '💪 끄떡없어!' : '삼각형', tx, base + 50, 20, s > 0.6 ? '#2f9e44' : '#3a2e22');
     if (s > 0.3) { txt('당겨짐 = 인장', (P1[0] + P3[0]) / 2 - 62, (P1[1] + P3[1]) / 2, 15, '#1f5fd1'); txt('눌림 = 압축', (P2[0] + P3[0]) / 2 + 62, (P2[1] + P3[1]) / 2, 15, '#d62f2f'); }
   } else {
-    var Q = FL_QUIZ[Math.min(v.q, 2)], cx3 = W / 2, cy3 = H * 0.45;
+    var Q = FL_QUIZ[Math.min(v.q, FL_QUIZ.length - 1)], cx3 = W / 2, cy3 = H * 0.45;
     if (Q.pic === 'push') { bar(cx3 - 140, cy3, cx3 + 140, cy3, 0, 24); arrow(cx3 - 260, cy3, cx3 - 160, cy3, '#3a2e22'); arrow(cx3 + 260, cy3, cx3 + 160, cy3, '#3a2e22'); }
     else if (Q.pic === 'cable') {
       c.fillStyle = '#c9ccd3'; c.fillRect(cx3 - 8, cy3 - 150, 16, 260);
       bar(cx3, cy3 - 140, cx3 - 180, cy3 + 60, 0, 5); bar(cx3, cy3 - 140, cx3 + 180, cy3 + 60, 0, 5); bar(cx3 - 260, cy3 + 60, cx3 + 260, cy3 + 60, 0, 16);
       txt('케이블', cx3 - 120, cy3 - 30, 16, '#3a2e22');
-    } else {
+    } else if (Q.pic === 'mid') {
       bar(cx3 - 220, cy3, cx3 + 220, cy3, 0, 12); joint(cx3 - 220, cy3, true); joint(cx3 + 220, cy3, true);
       c.save(); c.translate(cx3, cy3 - 6); drawCar(c, 30, 'sedan', 'red', false, 1.3, t); c.restore(); txt('1톤', cx3, cy3 - 70, 16);
       txt('왼쪽 지점', cx3 - 220, cy3 + 40, 15); txt('오른쪽 지점', cx3 + 220, cy3 + 40, 15);
+    } else if (Q.pic === 'zero') {
+      var zA = [cx3 - 200, cy3 + 110], zB = [cx3 + 200, cy3 + 110], zM = [cx3, cy3 + 110], zT = [cx3, cy3 - 30];
+      bar(zA[0], zA[1], zT[0], zT[1], -0.7, 12); bar(zB[0], zB[1], zT[0], zT[1], -0.7, 12); bar(zA[0], zA[1], zM[0], zM[1], 0.6, 12); bar(zM[0], zM[1], zB[0], zB[1], 0.6, 12);
+      c.strokeStyle = '#8a8f98'; c.lineWidth = 8; c.setLineDash([10, 8]); c.beginPath(); c.moveTo(zM[0], zM[1]); c.lineTo(zT[0], zT[1]); c.stroke(); c.setLineDash([]);
+      joint(zA[0], zA[1], true); joint(zB[0], zB[1], true); joint(zM[0], zM[1]); joint(zT[0], zT[1]);
+      c.fillStyle = '#f08c00'; c.fillRect(zT[0] - 35, zT[1] - 110, 70, 40); txt('짐 1톤', zT[0], zT[1] - 84, 15, '#fff');
+      arrow(zT[0], zT[1] - 68, zT[0], zT[1] - 16, '#3a2e22');
+      txt('?', zM[0] + 22, (zM[1] + zT[1]) / 2, 26, '#555');
     }
   }
 }

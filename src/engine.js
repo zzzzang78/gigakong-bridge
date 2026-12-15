@@ -213,7 +213,7 @@ function memberProblem(level, p, q, m) {
   if (!matAllowed(level, m)) return '이 단계에서는 ' + MAT[m].name + '를 쓸 수 없어';
   if (!nodeOK(level, p) || !nodeOK(level, q)) return '여기엔 절점을 놓을 수 없어';
   var L = Math.hypot(q[0] - p[0], q[1] - p[1]);
-  if (L > MAT[m].maxLen + 1e-6) return MAT[m].name + '는 ' + MAT[m].maxLen + 'm까지만 놓을 수 있어';
+  if (L > MAT[m].maxLen + 1e-6) return MAT[m].name + '는 ' + mtxt(MAT[m].maxLen) + '까지만 놓을 수 있어';
   var rocks = level.rocks || [];
   for (var s = 1; s < 20; s++) {
     var x = p[0] + (q[0] - p[0]) * s / 20, y = p[1] + (q[1] - p[1]) * s / 20;
