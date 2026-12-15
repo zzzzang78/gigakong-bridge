@@ -2087,18 +2087,31 @@ function tryAddChain(pts) {
     if (!S.design.some(function (d) { return sameMem(d, p, q); })) add.push({ m: S.tool, p: p.slice(), q: q.slice() });
   }
   if (!add.length) { say('거기엔 벌써 부재가 있어!', 'think'); return false; }
-  pushHist(); add.forEach(function (d) { S.design.push(d); }); changed();
+  pushHist(); pts.forEach(function (pp) { splitAt(pp); }); add.forEach(function (d) { S.design.push(d); }); changed();
   say(MAT[S.tool].name + ' <b>' + add.length + '개</b>를 이어서 놓았어! (한 개는 최대 ' + mtxt(MAT[S.tool].maxLen) + ')', 'fix');
   return true;
 }
 cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 // 부재 놓기: 끌기 + 클릭-클릭(이어 그리기) + 키보드
+// 부재 한가운데 점에서 시작·끝내면 그 부재를 둘로 나눠 진짜 절점으로 만들어요
+function splitAt(pt) {
+  for (var i = 0; i < S.design.length; i++) {
+    var d = S.design[i], ax = d.p[0], ay = d.p[1], bx = d.q[0], by = d.q[1];
+    if ((pt[0] === ax && pt[1] === ay) || (pt[0] === bx && pt[1] === by)) continue;
+    var cr = (bx - ax) * (pt[1] - ay) - (by - ay) * (pt[0] - ax); if (Math.abs(cr) > 1e-9) continue;
+    var t = ((pt[0] - ax) * (bx - ax) + (pt[1] - ay) * (by - ay)) / ((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+    if (t <= 0 || t >= 1) continue;
+    S.design.splice(i, 1, { m: d.m, p: d.p.slice(), q: pt.slice() }, { m: d.m, p: pt.slice(), q: d.q.slice() });
+    return true;
+  }
+  return false;
+}
 function tryAdd(p, q) {
   if (!q || (p[0] === q[0] && p[1] === q[1])) return false;
   var prob = memberProblem(L(), p, q, S.tool);
   if (prob) { say(prob + '!', 'shock'); return false; }
   if (S.design.some(function (d) { return sameMem(d, p, q); })) { say('거기엔 벌써 부재가 있어!', 'think'); return false; }
-  pushHist(); S.design.push({ m: S.tool, p: p.slice(), q: q.slice() }); changed();
+  pushHist(); splitAt(p); splitAt(q); S.design.push({ m: S.tool, p: p.slice(), q: q.slice() }); changed();
   return true;
 }
 function gridAtPx(pt) {     // 클릭한 곳에서 가장 가까운 격자점 (가까울 때만)
@@ -2110,7 +2123,6 @@ function cancelPick() { if (S.pick) { S.pick = null; S.kc && (S.kc.on = false); 
 function clickPoint(p) {     // 클릭-클릭 방식의 한 번 클릭
   if (!S.pick) {
     var isNode = designNodes().some(function (n) { return n.p[0] === p[0] && n.p[1] === p[1]; });
-    if (!isNode) { say('부재는 <b>절점</b>이나 빨간 <b>지점</b>에서 시작해야 해. 먼저 점을 클릭해 봐!', 'think'); return; }
     S.pick = p.slice(); return;
   }
   if (S.pick[0] === p[0] && S.pick[1] === p[1]) { S.pick = null; return; }
@@ -2128,17 +2140,20 @@ cv.addEventListener('pointerdown', function (e) {
   var n = nodeAtPx(pt);
   if (n) { S.drag = { from: n.p.slice(), to: n.p.slice(), moved: false, start: pt }; cv.setPointerCapture(e.pointerId); return; }
   if (S.pick) { var gp = gridAtPx(pt); if (gp) { clickPoint(gp); return; } }
-  var mi = memberAtPx(pt);
+  var mi = memberAtPx(pt), g0 = gridAtPx(pt);
+  // 빈 격자점(부재 가운데 점 포함)에서도 시작할 수 있어요. 점이 아닌 부재 몸통을 누르면 재료 바꾸기.
+  if (g0) { S.drag = { from: g0, to: g0.slice(), moved: false, start: pt, mi: mi }; cv.setPointerCapture(e.pointerId); return; }
   if (mi >= 0) {
     var d = S.design[mi];
     if (d.m === S.tool) return;
+    if (d.m === 'road' || S.tool === 'road') { say('도로는 재료를 바꾸지 않아. 부재를 이으려면 도로 위 <b>점</b>을 누르고 끌어 봐!', 'think'); return; }
     var prob = memberProblem(L(), d.p, d.q, S.tool);
     if (prob) { say(prob + '!', 'shock'); return; }
     pushHist(); d.m = S.tool; changed(); say('<b>' + MAT[S.tool].name + '</b>(으)로 바꿨어!', 'fix');
     return;
   }
   if (S.pick) { cancelPick(); return; }
-  say('부재는 <b>절점</b>이나 빨간 <b>지점</b>에서 시작해야 해. 점을 클릭하거나 눌러서 끌어 봐!', 'think');
+  say('격자의 <b>점</b> 위를 누르고 끌어 봐!', 'think');
 });
 cv.addEventListener('pointermove', function (e) {
   var pt = evPos(e); S.mouse = pt;
@@ -2151,7 +2166,9 @@ cv.addEventListener('pointermove', function (e) {
 cv.addEventListener('pointerup', function (e) {
   if (!S.drag) return;
   var dr = S.drag; S.drag = null;
-  if (!dr.moved) { clickPoint(dr.from); return; }      // 제자리 클릭 → 클릭-클릭 방식
+  if (!dr.moved) {
+    clickPoint(dr.from); return;      // 제자리 클릭 → 클릭-클릭 방식
+  }
   if (dr.chain ? tryAddChain(dr.chain) : tryAdd(dr.from, dr.to)) S.pick = null;
 });
 cv.addEventListener('pointerleave', function () { S.mouse = null; $('tip').style.display = 'none'; });
@@ -3117,7 +3134,7 @@ function tag(x, y, text, col) {
 </script>
 <script>// 새 버전 알림: version.json 의 번호가 이 화면의 번호와 다르면 새로고침 안내를 띄워요
 (function () {
-  var V = '207f693492', shown = false;
+  var V = 'bedbf1ef7b', shown = false;
   function check() {
     if (shown || !/^https?:/.test(location.protocol)) return;
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {

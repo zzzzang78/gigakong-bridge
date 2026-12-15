@@ -905,7 +905,7 @@ DB.ready.then(function () { if (DB.isTeacher()) home(); else loginView(); });
 </script>
 <script>// 새 버전 알림: version.json 의 번호가 이 화면의 번호와 다르면 새로고침 안내를 띄워요
 (function () {
-  var V = '207f693492', shown = false;
+  var V = 'bedbf1ef7b', shown = false;
   function check() {
     if (shown || !/^https?:/.test(location.protocol)) return;
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
