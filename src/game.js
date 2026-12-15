@@ -64,17 +64,17 @@ function solutionNodes() {
 }
 function autoRoad() {
   if (S.mode !== 'design') return;
-  var lv = L(), x = 0, y = bankH(lv, false), yE = bankH(lv, true), added = 0, segs = [];
-  while (x < lv.W) {
-    var nx = Math.min(x + 2, lv.W), ny = y + Math.max(-1, Math.min(1, yE - y));
-    if (!nodeOK(lv, [nx, ny])) { nx = nx - 1; ny = y + Math.max(-1, Math.min(1, yE - y)); }
-    if (nx <= x || !nodeOK(lv, [nx, ny])) { say('여기는 도로를 자동으로 깔 수 없어. 직접 이어 줘!', 'shock'); return; }
-    segs.push([[x, y], [nx, ny]]); x = nx; y = ny;
-  }
-  pushHist();
-  segs.forEach(function (s) { if (!S.design.some(function (d) { return sameMem(d, s[0], s[1]); })) { S.design.push({ m: 'road', p: s[0], q: s[1] }); added++; } });
-  if (!added) { S.hist.pop(); say('도로는 이미 다 깔려 있어!', 'thumb'); return; }
-  changed(); say('도로 <b>' + added + '</b>개를 깔았어! 이제 도로를 받칠 구조를 만들어 봐.', 'fix');
+  var lv = L(), A = [0, bankH(lv, false)], B = [lv.W, bankH(lv, true)], keep = S.tool;
+  S.tool = 'road';
+  var pts = chainTo(A, { x: sx(B[0]), y: sy(B[1]) });
+  S.tool = keep;
+  var last = pts[pts.length - 1];
+  if (last[0] !== B[0] || last[1] !== B[1]) { say('여기는 도로를 자동으로 깔 수 없어. 직접 이어 줘!', 'shock'); return; }
+  var add = [];
+  for (var i = 0; i < pts.length - 1; i++) { var p = pts[i], q = pts[i + 1]; if (!S.design.some(function (d) { return sameMem(d, p, q); })) add.push({ m: 'road', p: p.slice(), q: q.slice() }); }
+  if (!add.length) { say('도로는 이미 다 깔려 있어!', 'thumb'); return; }
+  pushHist(); add.forEach(function (d) { S.design.push(d); }); changed();
+  say('도로 <b>' + add.length + '</b>개를 깔았어! 이제 도로를 받칠 구조를 만들어 봐.', 'fix');
 }
 $('roadBtn').onclick = autoRoad;
 function updateChecklist() {
@@ -350,7 +350,7 @@ function wy(py) { return (V.oy - py) / V.s; }
 // ---------- 마우스 ----------
 function evPos(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
 function nodeAtPx(pt) {
-  var best = null, bd = 16;
+  var best = null, bd = 22;
   designNodes().forEach(function (n) { var d = Math.hypot(sx(n.p[0]) - pt.x, sy(n.p[1]) - pt.y); if (d < bd) { bd = d; best = n; } });
   return best;
 }
@@ -386,23 +386,43 @@ function dragTarget(from, pt) {
   return best || [fx, fy];
 }
 // 길게 끌기: 최대 길이를 넘으면 여러 부재로 자동으로 나눠 놓기
-function chainTo(from, pt) {
-  var lv = L(), mat = MAT[S.tool], near = nodeAtPx(pt), T;
-  if (near) T = near.p.slice();
-  else T = [Math.max(0, Math.min(lv.W, Math.round(wx(pt.x)))), Math.max(lv.yMin, Math.min(lv.yMax, Math.round(wy(pt.y))))];
-  var D = Math.hypot(T[0] - from[0], T[1] - from[1]);
-  if (D <= mat.maxLen + 1e-6 || !nodeOK(lv, T)) return [from.slice(), dragTarget(from, pt)];
-  for (var n = Math.ceil(D / mat.maxLen); n <= Math.ceil(D / mat.maxLen) + 6; n++) {
-    var pts = [from.slice()], ok = true;
-    for (var i = 1; i <= n; i++) {
-      var q = i === n ? T.slice() : [Math.round(from[0] + (T[0] - from[0]) * i / n), Math.round(from[1] + (T[1] - from[1]) * i / n)], pr = pts[pts.length - 1];
-      if (q[0] === pr[0] && q[1] === pr[1]) { ok = false; break; }
-      if (memberProblem(lv, pr, q, S.tool)) { ok = false; break; }
-      pts.push(q);
-    }
-    if (ok) return pts;
+// 끝점: 근처 점(넓게 잡음) → 도로는 높이를 맞춰 줌 → 놓을 수 없는 곳이면 가까운 쪽으로 물러남
+function chainEnd(from, pt) {
+  var lv = L(), best = null, bd = 34;
+  designNodes().forEach(function (n) { var d = Math.hypot(sx(n.p[0]) - pt.x, sy(n.p[1]) - pt.y); if (d < bd) { bd = d; best = n; } });
+  if (best) return best.p.slice();
+  var mx = Math.max(0, Math.min(lv.W, wx(pt.x))), my = Math.max(lv.yMin, Math.min(lv.yMax, wy(pt.y)));
+  if (S.tool === 'road' && Math.abs(my - from[1]) < 0.9) my = from[1];
+  var T = [Math.round(mx), Math.round(my)];
+  if (S.tool === 'road') { var ends = [[0, bankH(lv, false)], [lv.W, bankH(lv, true)]]; ends.forEach(function (e) { if (Math.abs(T[0] - e[0]) <= 1 && Math.abs(T[1] - e[1]) <= 1) T = e.slice(); }); }
+  for (var k = 0; k < 40 && !nodeOK(lv, T); k++) {          // 놓을 수 없는 곳이면 시작점 쪽으로 한 칸씩
+    var dx = from[0] - T[0], dy = from[1] - T[1];
+    if (Math.abs(dx) >= Math.abs(dy) && dx) T[0] += Math.sign(dx); else if (dy) T[1] += Math.sign(dy); else break;
   }
-  return [from.slice(), dragTarget(from, pt)];
+  return T;
+}
+function chainTo(from, pt) {
+  var lv = L(), mat = MAT[S.tool], T = chainEnd(from, pt);
+  var D = Math.hypot(T[0] - from[0], T[1] - from[1]);
+  if (D < 0.5) return [from.slice(), dragTarget(from, pt)];
+  if (D <= mat.maxLen + 1e-6 && !memberProblem(lv, from, T, S.tool)) return [from.slice(), T];
+  var ux = (T[0] - from[0]) / D, uy = (T[1] - from[1]) / D, pts = [from.slice()], cur = from.slice(), R = Math.ceil(mat.maxLen);
+  for (var step = 0; step < 80; step++) {
+    if (Math.hypot(T[0] - cur[0], T[1] - cur[1]) <= mat.maxLen + 1e-6 && !memberProblem(lv, cur, T, S.tool)) { pts.push(T.slice()); return pts; }
+    var cp = (cur[0] - from[0]) * ux + (cur[1] - from[1]) * uy, best = null, bs = -1e9;
+    for (var gx = cur[0] - R; gx <= cur[0] + R; gx++) for (var gy = cur[1] - R; gy <= cur[1] + R; gy++) {
+      var g = [gx, gy]; if (gx === cur[0] && gy === cur[1]) continue;
+      if (Math.hypot(gx - cur[0], gy - cur[1]) > mat.maxLen + 1e-6) continue;
+      var pr = (gx - from[0]) * ux + (gy - from[1]) * uy; if (pr <= cp + 0.3 || pr > D + 0.01) continue;
+      var off = Math.abs((gx - from[0]) * uy - (gy - from[1]) * ux);
+      var sc = pr - 2.2 * off; if (sc <= bs) continue;
+      if (memberProblem(lv, cur, g, S.tool)) continue;
+      bs = sc; best = g;
+    }
+    if (!best) break;
+    pts.push(best); cur = best;
+  }
+  return pts.length > 1 ? pts : [from.slice(), dragTarget(from, pt)];
 }
 function tryAddChain(pts) {
   if (pts.length <= 2) return tryAdd(pts[0], pts[1]);
