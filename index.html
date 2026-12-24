@@ -291,7 +291,7 @@ textarea{width:100%;font-size:12px;font-weight:500;height:70px}
     <button class="mat" data-m="wood"><span>나무</span><span class="ln" style="height:6px;background:#c08a4d"></span><small>1,000만원/m · 30m</small></button>
     <button class="mat" data-m="steel"><span>강철</span><span class="ln" style="height:6px;background:#7f93a8"></span><small>3,000만원/m · 40m</small></button>
     <button class="mat" data-m="cable"><span>케이블</span><span class="ln" style="height:3px;background:#3b3b3b"></span><small>1,500만원/m · 100m</small></button>
-    <button class="mat" data-m="concrete" title="누르는 힘엔 아주 강하고 당기는 힘엔 약해요"><span>콘크리트</span><span class="ln" style="height:8px;background:#a39d92"></span><small>800만원/m · 30m</small></button>
+    <button class="mat" data-m="concrete" title="누르는 힘엔 아주 강하고 당기는 힘엔 약해요"><span>콘크리트</span><span class="ln" style="height:8px;background:#c2b59b"></span><small>800만원/m · 30m</small></button>
     <div class="sep"></div>
     <button class="tool" id="roadBtn"><span class="ic">🛣️</span>도로 깔기</button>
     <button class="tool" id="eraseBtn"><span class="ic">🧽</span>지우개</button>
@@ -538,7 +538,7 @@ var MAT = {
   steel: { name: '강철',   cost: 3000, maxLen: 4,  density: 50,  tMax: 45000, cMax: 45000, EA: 5.0e6, color: '#7f93a8' },
   cable: { name: '케이블', cost: 1500, maxLen: 10, density: 10,  tMax: 35000, cMax: 0,     EA: 3.5e6, color: '#3b3b3b' },
   // 콘크리트: 누르는 힘(압축)에는 강철보다 강하지만 당기는 힘(인장)에는 아주 약함. 무겁고 쌈.
-  concrete: { name: '콘크리트', cost: 800, maxLen: 3, density: 110, tMax: 4000, cMax: 60000, EA: 6.0e6, color: '#a39d92', special: true }
+  concrete: { name: '콘크리트', cost: 800, maxLen: 3, density: 110, tMax: 4000, cMax: 60000, EA: 6.0e6, color: '#c2b59b', special: true }
 };
 // 축척: 격자 1칸 = 10m (차는 잘 보이게 크게 그림)
 var SCALE = 10;
@@ -1672,8 +1672,8 @@ var CONCEPTS = [
   { t: '트러스', s: '부재를 <b>삼각형</b>으로 이어 만든 구조. 모양이 잘 변하지 않아요.', svg: '<path d="M10 60 L110 60 M10 60 L35 20 L60 60 L85 20 L110 60 M35 20 L85 20" stroke="#c08a4d" stroke-width="6" fill="none" stroke-linejoin="round"/>' },
   { t: '무력부재', s: '힘을 <b>거의 받지 않는 부재</b>. 시험 뒤 <b style="color:#6b7280">회색 점선</b>으로 보여요. 빼면 돈을 아끼지만, 실제 다리에선 흔들림을 막으려고 남겨 두기도 해요.', svg: '<path d="M10 60 L60 15 L110 60 M10 60 L110 60" stroke="#c08a4d" stroke-width="6" fill="none" stroke-linejoin="round"/><line x1="60" y1="60" x2="60" y2="15" stroke="#8a8f98" stroke-width="5" stroke-dasharray="6 5"/><text x="70" y="44" font-size="14" font-weight="800" fill="#6b7280">0</text>' },
   { t: '아치·케이블', s: '<b>아치</b>는 주로 압축으로, <b>케이블</b>은 인장으로만 다리를 받쳐요.', svg: '<path d="M10 62 Q60 0 110 62" stroke="#7f93a8" stroke-width="7" fill="none"/><path d="M60 5 L20 50 M60 5 L100 50" stroke="#333" stroke-width="2"/>' },
-  { t: '재료의 성질', s: '<b>강철</b>은 압축·인장 모두 강하고, <b>콘크리트</b>는 압축엔 강하지만 인장엔 약해요. <b>케이블</b>은 인장만!', svg: '<rect x="8" y="14" width="28" height="44" rx="3" fill="#a39d92"/><text x="22" y="70" font-size="9" text-anchor="middle">콘크리트</text><line x1="60" y1="14" x2="60" y2="58" stroke="#7f93a8" stroke-width="9"/><text x="60" y="70" font-size="9" text-anchor="middle">강철</text><line x1="98" y1="10" x2="98" y2="58" stroke="#3b3b3b" stroke-width="3"/><text x="98" y="70" font-size="9" text-anchor="middle">케이블</text>' },
-  { t: '하부 구조 (교대·교각·기초)', s: '다리는 차를 받치는 <b>상부 구조</b>와, 그 무게를 땅으로 전하는 <b>하부 구조</b>로 나뉘어요. <b>교대</b>는 다리 양 끝, <b>교각</b>은 가운데 기둥, <b>기초</b>는 그 아래 땅속 부분이에요. 기초는 <b>단단한 암반</b>까지 깊이 박을수록 튼튼해요. 현수교는 큰 케이블을 땅에 묶는 거대한 콘크리트 덩어리 <b>앵커리지</b>가 있어요.', svg: '<rect x="0" y="40" width="22" height="34" fill="#b9a98f"/><rect x="98" y="40" width="22" height="34" fill="#b9a98f"/><rect x="22" y="34" width="76" height="6" fill="#4a4a52"/><rect x="56" y="40" width="8" height="22" fill="#a39d92"/><rect x="50" y="62" width="20" height="8" fill="#7d7468"/><rect x="14" y="30" width="10" height="12" fill="#c0392b"/><rect x="96" y="30" width="10" height="12" fill="#c0392b"/><text x="11" y="27" font-size="8" text-anchor="middle">교대</text><text x="60" y="80" font-size="8" text-anchor="middle">교각·기초</text>' }
+  { t: '재료의 성질', s: '<b>강철</b>은 압축·인장 모두 강하고, <b>콘크리트</b>는 압축엔 강하지만 인장엔 약해요. <b>케이블</b>은 인장만!', svg: '<rect x="8" y="14" width="28" height="44" rx="3" fill="#c2b59b"/><text x="22" y="70" font-size="9" text-anchor="middle">콘크리트</text><line x1="60" y1="14" x2="60" y2="58" stroke="#7f93a8" stroke-width="9"/><text x="60" y="70" font-size="9" text-anchor="middle">강철</text><line x1="98" y1="10" x2="98" y2="58" stroke="#3b3b3b" stroke-width="3"/><text x="98" y="70" font-size="9" text-anchor="middle">케이블</text>' },
+  { t: '하부 구조 (교대·교각·기초)', s: '다리는 차를 받치는 <b>상부 구조</b>와, 그 무게를 땅으로 전하는 <b>하부 구조</b>로 나뉘어요. <b>교대</b>는 다리 양 끝, <b>교각</b>은 가운데 기둥, <b>기초</b>는 그 아래 땅속 부분이에요. 기초는 <b>단단한 암반</b>까지 깊이 박을수록 튼튼해요. 현수교는 큰 케이블을 땅에 묶는 거대한 콘크리트 덩어리 <b>앵커리지</b>가 있어요.', svg: '<rect x="0" y="40" width="22" height="34" fill="#b9a98f"/><rect x="98" y="40" width="22" height="34" fill="#b9a98f"/><rect x="22" y="34" width="76" height="6" fill="#4a4a52"/><rect x="56" y="40" width="8" height="22" fill="#c2b59b"/><rect x="50" y="62" width="20" height="8" fill="#7d7468"/><rect x="14" y="30" width="10" height="12" fill="#c0392b"/><rect x="96" y="30" width="10" height="12" fill="#c0392b"/><text x="11" y="27" font-size="8" text-anchor="middle">교대</text><text x="60" y="80" font-size="8" text-anchor="middle">교각·기초</text>' }
 ];
 function showConcepts() {
   var h = '<h2>📒 개념 카드</h2><div class="cgrid">' + CONCEPTS.map(function (k) {
@@ -3019,7 +3019,7 @@ function strokeMember(a, b, m, color, extra) {
     c.strokeStyle = 'rgba(255,214,0,.85)'; c.lineWidth = Math.max(1, w * 0.12); c.setLineDash([w * 0.6, w * 0.6]);
     c.beginPath(); c.moveTo(sx(a[0]), sy(a[1])); c.lineTo(sx(b[0]), sy(b[1])); c.stroke(); c.setLineDash([]);
   }
-  if (m === 'concrete' && !(extra && extra.plain)) { c.strokeStyle = 'rgba(90,85,75,.35)'; c.lineWidth = Math.max(1, w * 0.18); c.setLineDash([2, w * 0.5]); c.beginPath(); c.moveTo(sx(a[0]), sy(a[1])); c.lineTo(sx(b[0]), sy(b[1])); c.stroke(); c.setLineDash([]); }
+  if (m === 'concrete' && !(extra && extra.plain)) { c.strokeStyle = 'rgba(80,72,60,.55)'; c.lineWidth = Math.max(1, w * 0.18); c.setLineDash([2, w * 0.5]); c.beginPath(); c.moveTo(sx(a[0]), sy(a[1])); c.lineTo(sx(b[0]), sy(b[1])); c.stroke(); c.setLineDash([]); }
   if (extra && extra.zero) {
     c.strokeStyle = '#6b7280'; c.lineWidth = Math.max(2, w * 0.35); c.setLineDash([Math.max(4, w * 0.8), Math.max(4, w * 0.7)]);
     c.beginPath(); c.moveTo(sx(a[0]), sy(a[1])); c.lineTo(sx(b[0]), sy(b[1])); c.stroke(); c.setLineDash([]);
@@ -3042,7 +3042,7 @@ function drawJoint(p, anchor, hl) {
   if (hl) { c.strokeStyle = '#ffb000'; c.lineWidth = 3; c.beginPath(); c.arc(sx(p[0]), sy(p[1]), r * 1.7, 0, 7); c.stroke(); }
 }
 function drawDesign(lv) {
-  var c = ctx, order = ['road', 'cable', 'wood', 'steel'];
+  var c = ctx, order = ['road', 'cable', 'concrete', 'wood', 'steel'];
   var hovM = (S.mouse && !S.drag) ? memberAtPx(S.mouse) : -1;
   order.forEach(function (mt) {
     S.design.forEach(function (d, i) {
@@ -3197,7 +3197,7 @@ function tag(x, y, text, col) {
 </script>
 <script>// 새 버전 알림: version.json 의 번호가 이 화면의 번호와 다르면 새로고침 안내를 띄워요
 (function () {
-  var V = '722b8f56d8', shown = false;
+  var V = '1d6c8e2653', shown = false;
   function check() {
     if (shown || !/^https?:/.test(location.protocol)) return;
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
