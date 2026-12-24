@@ -248,7 +248,7 @@ function renderSet() {
 // ---------- 갤러리 관리 ----------
 function tSandbox(c) {
   var W = c.W, up = c.slope ? 2 : 0, lv = { W: W, hR: up, water: c.low ? -8 : -6, yMax: c.towers ? 8 : 5, anchors: [[0, 0], [W, up]], rocks: [], towers: [] };
-  if (c.low) lv.anchors.push([0, -3], [W, -3]);
+  if (c.low) lv.anchors.push([0, -1, { g: 'soil' }], [W, -1 + up, { g: 'soil' }], [0, -2, { g: 'gravel' }], [W, -2 + up, { g: 'gravel' }], [0, -3, { g: 'rock' }], [W, -3 + up, { g: 'rock' }]);
   if (c.rock && W >= 8) { var m = W / 2; lv.rocks.push({ x1: m - 1, x2: m + 1, top: -2 }); lv.anchors.push([m - 1, -2], [m + 1, -2]); }
   if (c.towers && W >= 10) { var t = Math.round(W / 4); lv.towers.push({ x: t, top: 7 }, { x: W - t, top: 7 }); lv.anchors.push([t, 7], [W - t, 7]); }
   return lv;

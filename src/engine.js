@@ -22,10 +22,30 @@ function bankH(level, right) { return (right ? level.hR : level.hL) || 0; }
 
 function key(p) { return p[0] + ',' + p[1]; }
 function memLen(m) { return Math.hypot(m.q[0] - m.p[0], m.q[1] - m.p[1]); }
-function designCost(design) {
+// ===== 지점의 종류: 교대 · 교각 기초 · 주탑 · 절벽 기초(지반) =====
+// 절벽 기초는 지반에 따라 값과 버티는 힘이 달라요 (깊이 팔수록 비싸지만 단단한 암반)
+var GROUND = {
+  soil:   { name: '흙 지반', icon: '🟫', cost: 0,    maxF: 12000, desc: '얕게 판 흙이라 공짜지만, 옆으로 세게 미는 힘을 받으면 밀려 무너져요.' },
+  gravel: { name: '자갈 지반', icon: '🪨', cost: 1000, maxF: 22000, desc: '조금 더 깊이 판 자갈층. 흙보다 단단하지만 아주 큰 힘은 못 버텨요.' },
+  rock:   { name: '단단한 암반', icon: '⛰️', cost: 2500, maxF: Infinity, desc: '깊이 파서 단단한 바위에 고정해요. 비싸지만 아무리 밀어도 끄떡없어요.' }
+};
+function anchorInfo(level, a) {
+  var o = a[2] || {}, W = level.W;
+  if (o.g) { var g = GROUND[o.g]; return { k: 'cliff', g: o.g, label: g.icon + ' ' + g.name.replace(' 지반', ''), name: '절벽 기초 · ' + g.name, cost: g.cost, maxF: g.maxF, desc: g.desc }; }
+  var tw = (level.towers || []).some(function (t) { return t.x === a[0] && t.top === a[1]; });
+  if (tw) return { k: 'tower', label: '주탑', name: '주탑 꼭대기', cost: 0, maxF: Infinity, desc: '케이블을 걸어 도로를 매다는 높은 기둥이에요. 케이블이 당기는 힘을 주탑이 받아 땅으로 전해요.' };
+  var rk = (level.rocks || []).some(function (r) { return a[0] >= r.x1 && a[0] <= r.x2 && a[1] === r.top; });
+  if (rk) return { k: 'pier', label: '교각 기초', name: '교각 기초 (강 속 바위)', cost: 0, maxF: Infinity, desc: '강 가운데 단단한 바위예요. 여기서 교각(기둥)을 세우면 다리 무게를 땅으로 전할 수 있어요.' };
+  var bank = a[0] === 0 ? bankH(level, false) : a[0] === W ? bankH(level, true) : null;
+  if (bank !== null && a[1] === bank) return { k: 'abut', label: '교대', name: '교대', cost: 0, maxF: Infinity, desc: '다리 양 끝을 받치는 튼튼한 구조물이에요. 다리 무게를 땅에 전하고, 뒤쪽 흙이 무너지지 않게 막아 줘요.' };
+  return { k: 'cliff', g: 'rock', label: '⛰️ 암반', name: '절벽 기초 · 단단한 암반', cost: 0, maxF: Infinity, desc: GROUND.rock.desc };
+}
+function anchorUsed(design, a) { return design.some(function (d) { return (d.p[0] === a[0] && d.p[1] === a[1]) || (d.q[0] === a[0] && d.q[1] === a[1]); }); }
+function anchorCost(level, design) { var c = 0; (level.anchors || []).forEach(function (a) { var inf = anchorInfo(level, a); if (inf.cost && anchorUsed(design, a)) c += inf.cost; }); return c; }
+function designCost(design, level) {
   var c = 0;
   for (var i = 0; i < design.length; i++) c += memLen(design[i]) * MAT[design[i].m].cost;
-  return Math.round(c / 100) * 100;
+  return Math.round(c / 100) * 100 + (level ? anchorCost(level, design) : 0);
 }
 
 function createSim(level, design) {
@@ -37,7 +57,7 @@ function createSim(level, design) {
     nodes.push({ x: p[0], y: p[1], px: p[0], py: p[1], vx: 0, vy: 0, fx: 0, fy: 0, mass: 0, fixed: !!fixed });
     return idx[k];
   }
-  level.anchors.forEach(function (a) { addNode(a, true); });
+  level.anchors.forEach(function (a) { var i = addNode(a, true), inf = anchorInfo(level, a); if (inf.maxF < Infinity) { nodes[i].maxF = inf.maxF; nodes[i].gname = inf.name; } });
   var members = [];
   design.forEach(function (d) {
     var a = addNode(d.p), b = addNode(d.q), mat = MAT[d.m];
@@ -173,6 +193,15 @@ function createSim(level, design) {
       if (sim.t > 0.6 && ratio > mb.peak) { mb.peak = ratio; mb.peakF = mb.f; }
       if (!sim.noBreak && sim.t > 0.3 && ratio > 1) { if (sim.firstBroken < 0) sim.firstBroken = i2; mb.broken = true; mb.peak = Math.max(mb.peak, 1); mb.peakF = mb.f; sim.broke++; }
     }
+    // 지반(절벽 기초)이 버티는지: 지점에 모이는 힘이 지반의 한계를 넘으면 밀려 무너져요
+    if (sim.t > 0.6) for (var ni = 0; ni < nodes.length; ni++) {
+      var gn = nodes[ni]; if (!gn.fixed || !gn.maxF) continue;
+      var rx = 0, ry = 0;
+      for (var mi = 0; mi < members.length; mi++) { var gm = members[mi]; if (gm.broken || (gm.a !== ni && gm.b !== ni)) continue;
+        var go = nodes[gm.a === ni ? gm.b : gm.a], gx = go.x - gn.x, gy = go.y - gn.y, gl = Math.hypot(gx, gy) || 1; rx += gm.fs * gx / gl; ry += gm.fs * gy / gl; }
+      var gr = Math.hypot(rx, ry) / gn.maxF; gn.gPeak = Math.max(gn.gPeak || 0, gr);
+      if (!sim.noBreak && gr > 1) { gn.fixed = false; gn.w = 1 / gn.mass; gn.gFail = true; if (!sim.groundFail) sim.groundFail = { name: gn.gname, x: gn.x, y: gn.y }; }
+    }
     if (sim.state === 'run' && sim.t > sim.maxT) { sim.state = 'fail'; sim.reason = 'time'; }
   };
   return sim;
@@ -184,7 +213,7 @@ function runHeadless(level, design, maxSeconds) {
   for (var i = 0; i < frames && sim.state === 'run'; i++) sim.frame();
   var top = null;
   sim.members.forEach(function (m) { if (!top || m.peak > top.peak) top = m; });
-  return { state: sim.state, reason: sim.reason, broke: sim.broke, t: sim.t, cost: designCost(design),
+  return { state: sim.state, reason: sim.reason, broke: sim.broke, t: sim.t, cost: designCost(design, level), groundFail: sim.groundFail,
     top: top ? { m: top.m, peak: +top.peak.toFixed(2), sign: top.peakF >= 0 ? '인장' : '압축' } : null, sim: sim };
 }
 

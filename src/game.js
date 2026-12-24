@@ -80,7 +80,7 @@ $('roadBtn').onclick = autoRoad;
 function updateChecklist() {
   var lv = L(), el = $('checklist'); if (!el) return;
   if (lv.sandbox || lv.tutorial) { el.style.display = 'none'; return; } el.style.display = '';
-  var c = designCost(S.design), g = rec() && rec().levels[lv.id];
+  var c = designCost(S.design, lv), g = rec() && rec().levels[lv.id];
   var items = [
     [roadConnected(), '도로를 양쪽 지점까지 잇기'],
     [S.design.some(function (d) { return d.m !== 'road'; }), '도로를 받칠 부재 놓기 (삼각형!)'],
@@ -242,7 +242,7 @@ function makeSandbox(c) {
     budget: 1e9, star2: 0, star3: 0, rocks: [], towers: [],
     intro: '여기는 <b>자유 설계 실험실</b>이야! 예산 걱정 없이 마음껏 만들어 보고, 어떤 구조가 튼튼한지 실험해 봐.',
     hint: '같은 계곡에 트러스·아치·케이블을 각각 만들어 보고, 비용과 색깔(힘)을 비교해 봐!' };
-  if (c.low) lv.anchors.push([0, -3], [W, -3 + up]);
+  if (c.low) lv.anchors.push([0, -1, { g: 'soil' }], [W, -1 + up, { g: 'soil' }], [0, -2, { g: 'gravel' }], [W, -2 + up, { g: 'gravel' }], [0, -3, { g: 'rock' }], [W, -3 + up, { g: 'rock' }]);
   if (c.rock && W >= 8) { var m = W / 2; lv.rocks.push({ x1: m - 1, x2: m + 1, top: -2 }); lv.anchors.push([m - 1, -2], [m + 1, -2]); }
   if (c.towers && W >= 10) { var t = Math.round(W / 4); lv.towers.push({ x: t, top: 7 }, { x: W - t, top: 7 }); lv.anchors.push([t, 7], [W - t, 7]); }
   return lv;
@@ -288,7 +288,7 @@ document.querySelectorAll('.mat').forEach(function (b) { b.onclick = function ()
 $('eraseBtn').onclick = function () { setTool(S.tool === 'erase' ? 'road' : 'erase'); };
 $('undoBtn').onclick = undo; $('redoBtn').onclick = redo;
 $('clearBtn').onclick = function () { if (!S.design.length) return; pushHist(); S.design = []; changed(); S.pick = null; say('싹 지웠어! 빨간 지점에서 다시 시작해 보자.', 'fix'); };
-$('ansBtn').onclick = function () { if (S.mode !== 'design') return; pushHist(); S.design = clone(L().solution); changed(); say('예시 정답 다리를 불러왔어요. (' + won(designCost(S.design)) + ')', 'thumb'); };
+$('ansBtn').onclick = function () { if (S.mode !== 'design') return; pushHist(); S.design = clone(L().solution); changed(); say('예시 정답 다리를 불러왔어요. (' + won(designCost(S.design, L())) + ')', 'thumb'); };
 
 function pushHist() { S.hist.push(JSON.stringify(S.design)); if (S.hist.length > 120) S.hist.shift(); S.fut = []; }
 function undo() { if (S.mode !== 'design' || !S.hist.length) return; S.pick = null; S.fut.push(JSON.stringify(S.design)); S.design = JSON.parse(S.hist.pop()); changed(); }
@@ -298,7 +298,7 @@ function changed() {
   var r = rec(); r.drafts[draftKey()] = S.design; saveStore(); refresh();
 }
 function refresh() {
-  var lv = L(); if (!lv) return; var c = designCost(S.design);
+  var lv = L(); if (!lv) return; var c = designCost(S.design, lv);
   $('budgetCard').classList.toggle('sandbox', !!lv.sandbox);
   $('money').textContent = won(c); $('money').classList.toggle('over', c > lv.budget);
   if (lv.sandbox) $('budgetTxt').textContent = '자유 실험 · 예산 제한 없음';
@@ -580,7 +580,7 @@ $('testBtn').onclick = function () {
   if (S.mode === 'design') startTest(); else backToDesign();
 };
 function startTest() {
-  var lv = L(), c = designCost(S.design);
+  var lv = L(), c = designCost(S.design, lv);
   if (!roadConnected()) { say('<b>도로</b>가 왼쪽 지점에서 오른쪽 지점까지 이어져야 차가 건널 수 있어! <b>🛣️ 도로 깔기</b> 버튼을 써도 돼.', 'shock'); return; }
   S.pick = null; if (S.kc) S.kc.on = false;
   if (c > lv.budget && !ACC.teacher) { say('예산을 <b>' + won(c - lv.budget) + '</b> 넘었어! 재료를 줄이거나 값싼 재료로 바꿔 봐.', 'angry'); return; }
@@ -639,14 +639,15 @@ function memberStats() {
 function onFail() {
   var sim = S.sim, R = { ok: false }; S.res = R;
   var why = { fall: '앗! 다리가 무너져서 차가 물에 빠졌어.', crash: '쿵! 다리가 너무 처져서 차가 반대편 절벽에 부딪혔어.', time: '차가 끝까지 건너가지 못했어.' }[sim.reason] || '실패!';
+  if (sim.groundFail) why = '앗! <b>' + sim.groundFail.name + '</b>이 힘을 버티지 못하고 밀려 무너졌어! 아치처럼 땅을 옆으로 세게 미는 구조는 더 깊고 <b>단단한 암반</b>에 기초를 고정해야 해.';
   if (L().tutorial) return;
   var fb = sim.firstBroken, extra = '';
-  if (fb >= 0) { var m = sim.members[fb]; extra = '<br>처음 끊어진 건 <b>' + m.mat.name + '</b> 부재였어. 그 부재는 <b>' + (m.peakF >= 0 ? '인장(당기는 힘)' : '압축(누르는 힘)') + '</b>을 너무 많이 받았어.'; }
+  if (fb >= 0 && !sim.groundFail) { var m = sim.members[fb]; extra = '<br>처음 끊어진 건 <b>' + m.mat.name + '</b> 부재였어. 그 부재는 <b>' + (m.peakF >= 0 ? '인장(당기는 힘)' : '압축(누르는 힘)') + '</b>을 너무 많이 받았어.'; }
   rec().stats.fails++; saveP(); checkBadges();
   say(why + extra, 'angry', [['✏️ 설계로 돌아가기', backToDesign], ['💡 힌트', function () { say(L().hint, 'idea', [['✏️ 설계로 돌아가기', backToDesign]]); }]]);
 }
 function onSuccess() {
-  var lv = L(), cost = designCost(S.design), r = rec(), st = memberStats();
+  var lv = L(), cost = designCost(S.design, lv), r = rec(), st = memberStats();
   if (lv.tutorial) { S.mode = 'result'; refresh(); say('성공! 삼각형 덕분에 차가 무사히 건넜어!', 'joy'); setTimeout(function () { finishTutorial(false); }, 900); return; }
   if (lv.sandbox) {
     S.res = { ok: true, stars: 0, cost: cost, maxI: st.maxI, maxF: st.maxF }; S.mode = 'result'; refresh(); checkBadges();

@@ -14,7 +14,7 @@ function postWork() {
     var slot = [1, 2, 3].filter(function (s) { return !mine.some(function (w) { return w.wid === myWid(s); }); })[0];
     var replaceNote = '';
     if (!slot) { slot = +mine[0].wid.split('_').pop(); replaceNote = '<p class="small" style="color:#d62f2f">이미 3개를 올렸어요. 가장 오래된 「' + esc(mine[0].title) + '」 자리에 올라가요.</p>'; }
-    showModal('<h2>🖼️ 전시관에 올리기</h2><p class="small">' + mtxt(lv.W) + ' · ' + vehLabel(lv.vehicle) + ' · 공사비 ' + won(designCost(S.design)) + '</p>' + replaceNote +
+    showModal('<h2>🖼️ 전시관에 올리기</h2><p class="small">' + mtxt(lv.W) + ' · ' + vehLabel(lv.vehicle) + ' · 공사비 ' + won(designCost(S.design, L())) + '</p>' + replaceNote +
       '<div class="field"><label>다리 이름 (20자)</label><input type="text" id="wTitle" maxlength="20" style="width:100%" placeholder="예) 무지개 아치교"></div>' +
       '<div class="field"><label>한마디 (40자)</label><input type="text" id="wMsg" maxlength="40" style="width:100%" placeholder="예) 아치로 압축을 나눠 받게 했어요!"></div>' +
       '<p class="small">친구들이 모두 볼 수 있어요. 바르고 고운 말을 써 주세요 🙂</p><p id="wErr" class="small" style="color:#d62f2f;font-weight:800"></p>' +
@@ -24,7 +24,7 @@ function postWork() {
       var title = $('wTitle').value.trim(), msg = $('wMsg').value.trim();
       if (!title) { $('wErr').textContent = '다리 이름을 지어 주세요!'; return; }
       var P = rec(), doc = { owner: ACC.id, nick: P.nick, cls: P.cls, kind: P.kind, teacher: !!ACC.teacher, title: title, msg: msg,
-        cfg: rec().sandbox, design: clone(S.design), cost: designCost(S.design), created: Date.now(), hearts: {}, stickers: {}, hidden: false };
+        cfg: rec().sandbox, design: clone(S.design), cost: designCost(S.design, L()), created: Date.now(), hearts: {}, stickers: {}, hidden: false };
       var wid = myWid(slot);
       (replaceNote ? DB.deleteWork(ACC.code, wid) : Promise.resolve()).then(function () { return DB.setWork(ACC.code, wid, doc); })
         .then(function () { hideModal(); toast('🖼️ 전시관에 올렸어요!'); showGallery(); }, function () { $('wErr').textContent = '올리지 못했어요. 연결을 확인해 주세요.'; });

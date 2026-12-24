@@ -120,7 +120,7 @@ function teacherEnter(code) {
     P.tutorial = true;
     LEVELS.forEach(function (lv) {     // 모든 단계 ⭐⭐⭐ (예시 정답 기준)
       var g = P.levels[lv.id];
-      if (!g || g.stars < 3) P.levels[lv.id] = { stars: 3, cost: designCost(lv.solution), design: JSON.parse(JSON.stringify(lv.solution)), at: '선생님', ts: 0 };
+      if (!g || g.stars < 3) P.levels[lv.id] = { stars: 3, cost: designCost(lv.solution, lv), design: JSON.parse(JSON.stringify(lv.solution)), at: '선생님', ts: 0 };
     });
     P.owned = CAR_KINDS.map(function (k) { return 'k_' + k.id; }).concat(CAR_COLORS.map(function (k) { return 'c_' + k.id; }));
     ACC.P = P; localSave(); setSaveStatus('teacher');

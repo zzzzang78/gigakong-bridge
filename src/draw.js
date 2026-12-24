@@ -145,7 +145,39 @@ function drawDesign(lv) {
   }
   var hovN = S.mouse ? nodeAtPx(S.mouse) : null;
   designNodes().forEach(function (n) { drawJoint(n.p, n.anchor, hovN === n && S.tool !== 'erase'); });
+  drawAnchorTags(lv, hovN && hovN.anchor && !S.pick && !(S.drag && S.drag.moved) ? hovN.p : null);
 }
+// 지점 이름표(교대·교각 기초·주탑·절벽 기초) + 마우스를 올리면 설명
+function anchorTagPos(lv, a, inf) {
+  var o = Math.max(14, V.s * 0.42);
+  if (inf.k === 'tower') return [sx(a[0]), sy(a[1]) - o, 'center'];
+  if (inf.k === 'pier') return [sx(a[0]), sy(a[1]) + o * 1.5, 'center'];
+  if (a[0] === 0) return [sx(a[0]) - o * 0.8, sy(a[1]) + (inf.k === 'abut' ? -o * 0.45 : o * 0.35), 'right'];
+  if (a[0] === lv.W) return [sx(a[0]) + o * 0.8, sy(a[1]) + (inf.k === 'abut' ? -o * 0.45 : o * 0.35), 'left'];
+  return [sx(a[0]), sy(a[1]) + o * 1.5, 'center'];
+}
+function drawAnchorTags(lv, hoverP) {
+  var c = ctx, fs = Math.max(11, Math.round(V.s * 0.24)), seenPier = {};
+  c.font = '800 ' + fs + 'px Pretendard, sans-serif';
+  (lv.anchors || []).forEach(function (a) {
+    var inf = anchorInfo(lv, a);
+    if (inf.k === 'pier') { var pk = Math.floor(a[0] / 3) + ',' + a[1]; if (seenPier[pk]) return; seenPier[pk] = 1; }
+    var pos = anchorTagPos(lv, a, inf), txt = inf.label + (inf.cost ? ' +' + won(inf.cost) : '');
+    c.textAlign = pos[2]; c.lineWidth = 3.5; c.strokeStyle = 'rgba(255,255,255,.92)'; c.strokeText(txt, pos[0], pos[1]);
+    c.fillStyle = { abut: '#7a1f22', pier: '#5b4a35', tower: '#4a5568', cliff: inf.g === 'soil' ? '#8a5a2b' : inf.g === 'gravel' ? '#6b6258' : '#2f3a4a' }[inf.k];
+    c.fillText(txt, pos[0], pos[1]);
+  });
+  if (!hoverP) return;
+  var a = (lv.anchors || []).filter(function (x) { return x[0] === hoverP[0] && x[1] === hoverP[1]; })[0]; if (!a) return;
+  var inf = anchorInfo(lv, a), lines = wrapTxt(inf.desc, 23), strong = inf.maxF === Infinity ? '💪 버티는 힘: 아주 강함' : '⚠️ 버티는 힘: ' + (inf.maxF < 15000 ? '약함' : '보통') + ' (옆으로 미는 힘에 주의)';
+  var rows = ['📍 ' + inf.name].concat(lines, [strong], inf.cost ? ['💰 기초 공사비 +' + won(inf.cost) + ' (이 지점을 쓰면 더해져요)'] : []);
+  var f2 = Math.max(12, Math.round(V.s * 0.26)); c.font = '700 ' + f2 + 'px Pretendard, sans-serif';
+  var w = 0; rows.forEach(function (r) { w = Math.max(w, c.measureText(r).width); }); w += 20; var lh = f2 * 1.45, h = rows.length * lh + 12;
+  var x = sx(a[0]) + (a[0] > lv.W / 2 ? -w - 18 : 18), y = sy(a[1]) - h - 10; if (y < 8) y = sy(a[1]) + 18; x = Math.max(6, Math.min(V.w - w - 6, x));
+  c.fillStyle = 'rgba(255,253,245,.97)'; c.strokeStyle = '#3a2e22'; c.lineWidth = 2; rr(x, y, w, h, 10); c.fill(); c.stroke();
+  c.textAlign = 'left'; rows.forEach(function (r, i) { c.fillStyle = i === 0 ? '#7a1f22' : '#3a2e22'; c.font = (i === 0 ? '900 ' : '700 ') + f2 + 'px Pretendard, sans-serif'; c.fillText(r, x + 10, y + 6 + lh * (i + 0.78)); });
+}
+function wrapTxt(t, n) { var out = [], cur = ''; t.split(' ').forEach(function (w) { if ((cur + ' ' + w).trim().length > n) { if (cur) out.push(cur); cur = w; } else cur = (cur + ' ' + w).trim(); }); if (cur) out.push(cur); return out; }
 function drawSim(lv) {
   var sim = S.sim; if (!sim) return;
   var c = ctx, order = ['road', 'cable', 'concrete', 'wood', 'steel'], R = S.res, t = performance.now() / 1000;
@@ -171,7 +203,7 @@ function drawSim(lv) {
       strokeMember(a, b, m.m, col, ex);
     });
   });
-  sim.nodes.forEach(function (n) { drawJoint([n.x, n.y], n.fixed); });
+  sim.nodes.forEach(function (n) { drawJoint([n.x, n.y], n.fixed || n.gFail); if (n.gFail) { c.strokeStyle = '#c0392b'; c.lineWidth = 4; var r = Math.max(8, V.s * 0.22); c.beginPath(); c.moveTo(sx(n.x) - r, sy(n.y) - r); c.lineTo(sx(n.x) + r, sy(n.y) + r); c.moveTo(sx(n.x) + r, sy(n.y) - r); c.lineTo(sx(n.x) - r, sy(n.y) + r); c.stroke(); tag(sx(n.x), sy(n.y) - V.s * 0.8, '💥 지반이 밀려 무너졌어요', '#c0392b'); } });
   if (S.qNode) { var qt = performance.now() / 1000; c.strokeStyle = '#ffb000'; c.lineWidth = 5; c.beginPath(); c.arc(sx(S.qNode[0]), sy(S.qNode[1]), Math.max(14, V.s * 0.35) + 3 * Math.sin(qt * 5), 0, 7); c.stroke(); }
 }
 function drawVehicle(lv) {
