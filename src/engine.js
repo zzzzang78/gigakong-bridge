@@ -6,7 +6,7 @@ var MAT = {
   steel: { name: '강철',   cost: 3000, maxLen: 4,  density: 50,  tMax: 45000, cMax: 45000, EA: 5.0e6, color: '#7f93a8' },
   cable: { name: '케이블', cost: 1500, maxLen: 10, density: 10,  tMax: 35000, cMax: 0,     EA: 3.5e6, color: '#3b3b3b' },
   // 콘크리트: 누르는 힘(압축)에는 강철보다 강하지만 당기는 힘(인장)에는 아주 약함. 무겁고 쌈.
-  concrete: { name: '콘크리트', cost: 800, maxLen: 3, density: 110, tMax: 4000, cMax: 60000, EA: 6.0e6, color: '#a39d92', special: true }
+  concrete: { name: '콘크리트', cost: 800, maxLen: 3, density: 110, tMax: 4000, cMax: 60000, EA: 6.0e6, color: '#c2b59b', special: true }
 };
 // 축척: 격자 1칸 = 10m (차는 잘 보이게 크게 그림)
 var SCALE = 10;

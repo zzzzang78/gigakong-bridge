@@ -51,7 +51,7 @@ function strokeMember(a, b, m, color, extra) {
     c.strokeStyle = 'rgba(255,214,0,.85)'; c.lineWidth = Math.max(1, w * 0.12); c.setLineDash([w * 0.6, w * 0.6]);
     c.beginPath(); c.moveTo(sx(a[0]), sy(a[1])); c.lineTo(sx(b[0]), sy(b[1])); c.stroke(); c.setLineDash([]);
   }
-  if (m === 'concrete' && !(extra && extra.plain)) { c.strokeStyle = 'rgba(90,85,75,.35)'; c.lineWidth = Math.max(1, w * 0.18); c.setLineDash([2, w * 0.5]); c.beginPath(); c.moveTo(sx(a[0]), sy(a[1])); c.lineTo(sx(b[0]), sy(b[1])); c.stroke(); c.setLineDash([]); }
+  if (m === 'concrete' && !(extra && extra.plain)) { c.strokeStyle = 'rgba(80,72,60,.55)'; c.lineWidth = Math.max(1, w * 0.18); c.setLineDash([2, w * 0.5]); c.beginPath(); c.moveTo(sx(a[0]), sy(a[1])); c.lineTo(sx(b[0]), sy(b[1])); c.stroke(); c.setLineDash([]); }
   if (extra && extra.zero) {
     c.strokeStyle = '#6b7280'; c.lineWidth = Math.max(2, w * 0.35); c.setLineDash([Math.max(4, w * 0.8), Math.max(4, w * 0.7)]);
     c.beginPath(); c.moveTo(sx(a[0]), sy(a[1])); c.lineTo(sx(b[0]), sy(b[1])); c.stroke(); c.setLineDash([]);
@@ -74,7 +74,7 @@ function drawJoint(p, anchor, hl) {
   if (hl) { c.strokeStyle = '#ffb000'; c.lineWidth = 3; c.beginPath(); c.arc(sx(p[0]), sy(p[1]), r * 1.7, 0, 7); c.stroke(); }
 }
 function drawDesign(lv) {
-  var c = ctx, order = ['road', 'cable', 'wood', 'steel'];
+  var c = ctx, order = ['road', 'cable', 'concrete', 'wood', 'steel'];
   var hovM = (S.mouse && !S.drag) ? memberAtPx(S.mouse) : -1;
   order.forEach(function (mt) {
     S.design.forEach(function (d, i) {
