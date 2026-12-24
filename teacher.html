@@ -285,10 +285,30 @@ function bankH(level, right) { return (right ? level.hR : level.hL) || 0; }
 
 function key(p) { return p[0] + ',' + p[1]; }
 function memLen(m) { return Math.hypot(m.q[0] - m.p[0], m.q[1] - m.p[1]); }
-function designCost(design) {
+// ===== 지점의 종류: 교대 · 교각 기초 · 주탑 · 절벽 기초(지반) =====
+// 절벽 기초는 지반에 따라 값과 버티는 힘이 달라요 (깊이 팔수록 비싸지만 단단한 암반)
+var GROUND = {
+  soil:   { name: '흙 지반', icon: '🟫', cost: 0,    maxF: 12000, desc: '얕게 판 흙이라 공짜지만, 옆으로 세게 미는 힘을 받으면 밀려 무너져요.' },
+  gravel: { name: '자갈 지반', icon: '🪨', cost: 1000, maxF: 22000, desc: '조금 더 깊이 판 자갈층. 흙보다 단단하지만 아주 큰 힘은 못 버텨요.' },
+  rock:   { name: '단단한 암반', icon: '⛰️', cost: 2500, maxF: Infinity, desc: '깊이 파서 단단한 바위에 고정해요. 비싸지만 아무리 밀어도 끄떡없어요.' }
+};
+function anchorInfo(level, a) {
+  var o = a[2] || {}, W = level.W;
+  if (o.g) { var g = GROUND[o.g]; return { k: 'cliff', g: o.g, label: g.icon + ' ' + g.name.replace(' 지반', ''), name: '절벽 기초 · ' + g.name, cost: g.cost, maxF: g.maxF, desc: g.desc }; }
+  var tw = (level.towers || []).some(function (t) { return t.x === a[0] && t.top === a[1]; });
+  if (tw) return { k: 'tower', label: '주탑', name: '주탑 꼭대기', cost: 0, maxF: Infinity, desc: '케이블을 걸어 도로를 매다는 높은 기둥이에요. 케이블이 당기는 힘을 주탑이 받아 땅으로 전해요.' };
+  var rk = (level.rocks || []).some(function (r) { return a[0] >= r.x1 && a[0] <= r.x2 && a[1] === r.top; });
+  if (rk) return { k: 'pier', label: '교각 기초', name: '교각 기초 (강 속 바위)', cost: 0, maxF: Infinity, desc: '강 가운데 단단한 바위예요. 여기서 교각(기둥)을 세우면 다리 무게를 땅으로 전할 수 있어요.' };
+  var bank = a[0] === 0 ? bankH(level, false) : a[0] === W ? bankH(level, true) : null;
+  if (bank !== null && a[1] === bank) return { k: 'abut', label: '교대', name: '교대', cost: 0, maxF: Infinity, desc: '다리 양 끝을 받치는 튼튼한 구조물이에요. 다리 무게를 땅에 전하고, 뒤쪽 흙이 무너지지 않게 막아 줘요.' };
+  return { k: 'cliff', g: 'rock', label: '⛰️ 암반', name: '절벽 기초 · 단단한 암반', cost: 0, maxF: Infinity, desc: GROUND.rock.desc };
+}
+function anchorUsed(design, a) { return design.some(function (d) { return (d.p[0] === a[0] && d.p[1] === a[1]) || (d.q[0] === a[0] && d.q[1] === a[1]); }); }
+function anchorCost(level, design) { var c = 0; (level.anchors || []).forEach(function (a) { var inf = anchorInfo(level, a); if (inf.cost && anchorUsed(design, a)) c += inf.cost; }); return c; }
+function designCost(design, level) {
   var c = 0;
   for (var i = 0; i < design.length; i++) c += memLen(design[i]) * MAT[design[i].m].cost;
-  return Math.round(c / 100) * 100;
+  return Math.round(c / 100) * 100 + (level ? anchorCost(level, design) : 0);
 }
 
 function createSim(level, design) {
@@ -300,7 +320,7 @@ function createSim(level, design) {
     nodes.push({ x: p[0], y: p[1], px: p[0], py: p[1], vx: 0, vy: 0, fx: 0, fy: 0, mass: 0, fixed: !!fixed });
     return idx[k];
   }
-  level.anchors.forEach(function (a) { addNode(a, true); });
+  level.anchors.forEach(function (a) { var i = addNode(a, true), inf = anchorInfo(level, a); if (inf.maxF < Infinity) { nodes[i].maxF = inf.maxF; nodes[i].gname = inf.name; } });
   var members = [];
   design.forEach(function (d) {
     var a = addNode(d.p), b = addNode(d.q), mat = MAT[d.m];
@@ -436,6 +456,15 @@ function createSim(level, design) {
       if (sim.t > 0.6 && ratio > mb.peak) { mb.peak = ratio; mb.peakF = mb.f; }
       if (!sim.noBreak && sim.t > 0.3 && ratio > 1) { if (sim.firstBroken < 0) sim.firstBroken = i2; mb.broken = true; mb.peak = Math.max(mb.peak, 1); mb.peakF = mb.f; sim.broke++; }
     }
+    // 지반(절벽 기초)이 버티는지: 지점에 모이는 힘이 지반의 한계를 넘으면 밀려 무너져요
+    if (sim.t > 0.6) for (var ni = 0; ni < nodes.length; ni++) {
+      var gn = nodes[ni]; if (!gn.fixed || !gn.maxF) continue;
+      var rx = 0, ry = 0;
+      for (var mi = 0; mi < members.length; mi++) { var gm = members[mi]; if (gm.broken || (gm.a !== ni && gm.b !== ni)) continue;
+        var go = nodes[gm.a === ni ? gm.b : gm.a], gx = go.x - gn.x, gy = go.y - gn.y, gl = Math.hypot(gx, gy) || 1; rx += gm.fs * gx / gl; ry += gm.fs * gy / gl; }
+      var gr = Math.hypot(rx, ry) / gn.maxF; gn.gPeak = Math.max(gn.gPeak || 0, gr);
+      if (!sim.noBreak && gr > 1) { gn.fixed = false; gn.w = 1 / gn.mass; gn.gFail = true; if (!sim.groundFail) sim.groundFail = { name: gn.gname, x: gn.x, y: gn.y }; }
+    }
     if (sim.state === 'run' && sim.t > sim.maxT) { sim.state = 'fail'; sim.reason = 'time'; }
   };
   return sim;
@@ -447,7 +476,7 @@ function runHeadless(level, design, maxSeconds) {
   for (var i = 0; i < frames && sim.state === 'run'; i++) sim.frame();
   var top = null;
   sim.members.forEach(function (m) { if (!top || m.peak > top.peak) top = m; });
-  return { state: sim.state, reason: sim.reason, broke: sim.broke, t: sim.t, cost: designCost(design),
+  return { state: sim.state, reason: sim.reason, broke: sim.broke, t: sim.t, cost: designCost(design, level), groundFail: sim.groundFail,
     top: top ? { m: top.m, peak: +top.peak.toFixed(2), sign: top.peakF >= 0 ? '인장' : '압축' } : null, sim: sim };
 }
 
@@ -550,11 +579,11 @@ var LEVELS = [
       [_M('concrete', [7, -2], [6, 0]), _M('concrete', [7, -2], [8, 0])]), 16)
   },
   {
-    id: 6, client: { img: 'owl_teacher', name: '부엉이 선생님', place: '부엉이 학교 견학로', req: '120m 계곡인데 아래쪽 절벽이 아주 단단한 바위란다. 그 힘을 잘 쓰면 적은 돈으로도 지을 수 있지.', note: '절벽 아래쪽(30m 밑)에 지점' }, title: '단단한 절벽과 아치', sub: '120m 계곡 · 아치', scene: 'mountain', real: '한강의 <b>한강대교</b>와 <b>방화대교</b>, <b>서강대교</b>에서 아치 모양을 볼 수 있어.', W: 12, water: -7, yMin: -6, yMax: 5,
-    anchors: [[0, 0], [12, 0], [0, -3], [12, -3]], vehicle: 'car', budget: 90000, star2: 75000, star3: 62000,
-    intro: '이번 계곡은 아래쪽 절벽이 아주 단단해. 아래 지점에서 <b>무지개처럼 휜 아치</b>를 만들어 봐!',
-    hint: '아래 지점에서 가운데로 올라가는 곡선을 만들고, 아치와 도로를 짧은 기둥으로 이어 줘. 대각선도 잊지 마!',
-    concept: '아치교는 무게를 아치를 따라 양쪽 땅으로 전달해. 아치는 주로 압축을 받아!',
+    id: 6, client: { img: 'owl_teacher', name: '부엉이 선생님', place: '부엉이 학교 견학로', req: '120m 계곡인데 아래쪽 절벽이 아주 단단한 바위란다. 그 힘을 잘 쓰면 적은 돈으로도 지을 수 있지.', note: '절벽에 지점 3곳: 🟫 흙(10m 밑, 공짜·약함) · 🪨 자갈(20m 밑, 1억) · ⛰️ 암반(30m 밑, 2억 5천, 가장 튼튼)' }, title: '단단한 절벽과 아치', sub: '120m 계곡 · 아치', scene: 'mountain', real: '한강의 <b>한강대교</b>와 <b>방화대교</b>, <b>서강대교</b>에서 아치 모양을 볼 수 있어.', W: 12, water: -7, yMin: -6, yMax: 5,
+    anchors: [[0, 0], [12, 0], [0, -1, { g: 'soil' }], [12, -1, { g: 'soil' }], [0, -2, { g: 'gravel' }], [12, -2, { g: 'gravel' }], [0, -3, { g: 'rock' }], [12, -3, { g: 'rock' }]], vehicle: 'car', budget: 95000, star2: 80000, star3: 67000,
+    intro: '절벽에 <b>지점이 3곳</b> 있어! 얕은 곳은 싸지만 흙이라 약하고, 깊은 곳은 비싸지만 단단한 암반이야. 어디에 <b>무지개처럼 휜 아치</b>의 발을 고정할까?',
+    hint: '아치는 양쪽 땅을 <b>옆으로 세게 밀어</b>. 얕은 흙 지점은 밀려 무너지고, 아치도 납작해져서 힘이 더 커져. 깊은 <b>암반</b>에서 아치를 시작하고, 아치와 도로를 짧은 기둥으로 이어 봐!',
+    concept: '아치교는 무게를 아치를 따라 양쪽 땅으로 전달해. 그래서 아치의 발(기초)은 단단한 지반에 깊이 고정해야 해!',
     quiz: { type: 'choice', text: '아치 부재는 주로 어떤 힘을 받을까?', options: ['인장 (당기는 힘)', '압축 (누르는 힘)', '아무 힘도 안 받아'], answer: 1 },
     solution: _sym(_deck(12).concat([_M('wood', [0, -3], [2, -2]), _M('wood', [2, -2], [4, -1]), _M('wood', [4, -1], [6, -1]), _M('wood', [2, -2], [2, 0]), _M('wood', [4, -1], [4, 0]), _M('wood', [6, -1], [6, 0]), _M('wood', [0, 0], [2, -2]), _M('wood', [2, 0], [4, -1]), _M('wood', [4, 0], [6, -1])]), 12)
   },
@@ -577,8 +606,8 @@ var LEVELS = [
     solution: _sym(_deck(10).concat([_M('steel', [0, -3], [1, -2]), _M('steel', [1, -2], [3, -1]), _M('wood', [3, -1], [5, -1]), _M('steel', [1, -2], [2, 0]), _M('wood', [0, 0], [1, -2]), _M('wood', [3, -1], [2, 0]), _M('steel', [3, -1], [4, 0]), _M('wood', [5, -1], [4, 0]), _M('wood', [5, -1], [6, 0])]), 10)
   }
   ,{
-    id: 9, client: { img: 'mom', name: '엄마 원숭이', place: '강철 창고가 빈 날', req: '얘야, 오늘 창고에 강철이 하나도 없대. 나무만으로 140m 계곡을 건널 수 있을까?', note: '강철 사용 불가 · 깊은 절벽 지점' }, bonus: true, label: 'B1', title: '강철이 바닥났어!', sub: '보너스 · 나무만으로 140m', scene: 'mountain', real: '옛날 돌다리 <b>홍예교(무지개다리)</b>도 아치 덕분에 약한 재료로 버텼어.', W: 14, water: -8, yMin: -7, yMax: 5,
-    anchors: [[0, 0], [14, 0], [0, -4], [14, -4]], allowed: ['road', 'wood', 'cable'], vehicle: 'car', budget: 95000, star2: 91000, star3: 86000,
+    id: 9, client: { img: 'mom', name: '엄마 원숭이', place: '강철 창고가 빈 날', req: '얘야, 오늘 창고에 강철이 하나도 없대. 나무만으로 140m 계곡을 건널 수 있을까?', note: '강철 사용 불가 · 절벽 지점 3곳: 🟫 흙 · 🪨 자갈 · ⛰️ 암반(40m 밑)' }, bonus: true, label: 'B1', title: '강철이 바닥났어!', sub: '보너스 · 나무만으로 140m', scene: 'mountain', real: '옛날 돌다리 <b>홍예교(무지개다리)</b>도 아치 덕분에 약한 재료로 버텼어.', W: 14, water: -8, yMin: -7, yMax: 5,
+    anchors: [[0, 0], [14, 0], [0, -2, { g: 'soil' }], [14, -2, { g: 'soil' }], [0, -3, { g: 'gravel' }], [14, -3, { g: 'gravel' }], [0, -4, { g: 'rock' }], [14, -4, { g: 'rock' }]], allowed: ['road', 'wood', 'cable'], vehicle: 'car', budget: 100000, star2: 96000, star3: 91000,
     intro: '창고에 <b>강철이 하나도 없어!</b> 나무만으로 140m 계곡을 건너야 해. 아래쪽 단단한 절벽을 잘 써 봐!',
     hint: '아치는 주로 누르는 힘(압축)을 받아서, 약한 나무도 여러 개 나눠 맡으면 버틸 수 있어. 깊은 지점에서 아치를 시작해 봐.',
     concept: '같은 재료라도 구조를 바꾸면 훨씬 넓은 곳을 건널 수 있어. 구조가 재료만큼 중요해!',
@@ -595,10 +624,10 @@ var LEVELS = [
     solution: _sym(_chain('road', [[0, 0], [2, 0], [4, 0], [5, 0], [7, 0], [9, 0], [11, 0], [13, 0], [15, 0], [17, 0], [19, 0], [20, 0], [22, 0], [24, 0]]).concat([[2, 0], [4, 0], [5, 0], [7, 0], [9, 0], [11, 0]].map(function (p) { return _M('cable', [6, 7], p); })), 24)
   },
   {
-    id: 11, client: { img: 'nyangnyang', name: '냥냥', place: '언덕 위 고양이 마을', req: '우리 마을은 건너편이 20m 더 높은 언덕이야. 오르막 다리를 놓아 줄래? 아래 절벽은 단단해.', note: '오른쪽이 20m 높음 · 콘크리트 사용 가능 · 케이블 불가' }, bonus: true, label: 'B3', title: '오르막 다리', sub: '보너스 · 120m 오르막', scene: 'hills',
+    id: 11, client: { img: 'nyangnyang', name: '냥냥', place: '언덕 위 고양이 마을', req: '우리 마을은 건너편이 20m 더 높은 언덕이야. 오르막 다리를 놓아 줄래? 아래 절벽은 단단해.', note: '오른쪽이 20m 높음 · 콘크리트 사용 가능 · 케이블 불가 · 절벽 지점: 🟫 흙 · 🪨 자갈 · ⛰️ 암반' }, bonus: true, label: 'B3', title: '오르막 다리', sub: '보너스 · 120m 오르막', scene: 'hills',
     real: '산이 많은 우리나라는 골짜기를 건너는 <b>콘크리트 아치교</b>가 많아. 아치는 누르는 힘만 받으니까 콘크리트와 잘 맞아.',
     W: 12, hL: 0, hR: 2, water: -7, yMin: -6, yMax: 5,
-    anchors: [[0, 0], [12, 2], [0, -3], [12, -1]], allowed: ['road', 'wood', 'steel', 'concrete'], vehicle: 'car', budget: 85000, star2: 78000, star3: 72000,
+    anchors: [[0, 0], [12, 2], [0, -1, { g: 'soil' }], [12, 1, { g: 'soil' }], [0, -2, { g: 'gravel' }], [12, 0, { g: 'gravel' }], [0, -3, { g: 'rock' }], [12, -1, { g: 'rock' }]], allowed: ['road', 'wood', 'steel', 'concrete'], vehicle: 'car', budget: 90000, star2: 83000, star3: 77000,
     intro: '건너편이 <b>20m 더 높아!</b> 도로를 비스듬히 올려서 <b>오르막 다리</b>를 만들어 봐. 새 재료 <b>콘크리트</b>도 있어!',
     hint: '콘크리트는 <b>누르는 힘(압축)</b>엔 아주 강하지만 <b>당기는 힘(인장)</b>엔 약해. 아래 지점에서 콘크리트 <b>아치</b>와 기둥을 세우고, 당겨지는 대각선은 나무나 강철로!',
     concept: '재료마다 잘 버티는 힘이 달라. 콘크리트는 압축, 케이블은 인장, 강철은 둘 다!',
@@ -878,7 +907,7 @@ function renderSet() {
 // ---------- 갤러리 관리 ----------
 function tSandbox(c) {
   var W = c.W, up = c.slope ? 2 : 0, lv = { W: W, hR: up, water: c.low ? -8 : -6, yMax: c.towers ? 8 : 5, anchors: [[0, 0], [W, up]], rocks: [], towers: [] };
-  if (c.low) lv.anchors.push([0, -3], [W, -3]);
+  if (c.low) lv.anchors.push([0, -1, { g: 'soil' }], [W, -1 + up, { g: 'soil' }], [0, -2, { g: 'gravel' }], [W, -2 + up, { g: 'gravel' }], [0, -3, { g: 'rock' }], [W, -3 + up, { g: 'rock' }]);
   if (c.rock && W >= 8) { var m = W / 2; lv.rocks.push({ x1: m - 1, x2: m + 1, top: -2 }); lv.anchors.push([m - 1, -2], [m + 1, -2]); }
   if (c.towers && W >= 10) { var t = Math.round(W / 4); lv.towers.push({ x: t, top: 7 }, { x: W - t, top: 7 }); lv.anchors.push([t, 7], [W - t, 7]); }
   return lv;
@@ -905,7 +934,7 @@ DB.ready.then(function () { if (DB.isTeacher()) home(); else loginView(); });
 </script>
 <script>// 새 버전 알림: version.json 의 번호가 이 화면의 번호와 다르면 새로고침 안내를 띄워요
 (function () {
-  var V = 'bedbf1ef7b', shown = false;
+  var V = '722b8f56d8', shown = false;
   function check() {
     if (shown || !/^https?:/.test(location.protocol)) return;
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
